@@ -2,11 +2,19 @@
 
 Tools and plugins for the **original Teenage Engineering OP-1**.
 
-## SYNC 1.0.1
+[**ESC_CODE device pages**](https://volkerjunginger.github.io/OP-1/)
 
-**SYNC** brings USB MIDI Clock, Ableton Link, and analog Pulse Sync to the original OP-1. Link Audio sends Master, Tape 1–4, Synth, and Drum channels to Ableton Live. Requires R246 firmware and Opus Core 2.68 or later.
+## SYNC 2.0.2 and FX RACK 1.0.1
 
-[**Download SYNC 1.0.1 (ZIP)**](https://raw.githubusercontent.com/VolkerJunginger/OP-1/main/SYNC/SYNC-1.0.1.zip) · [**English manual (PDF)**](https://raw.githubusercontent.com/VolkerJunginger/OP-1/main/SYNC/SYNC-1.0.1-Manual-EN.pdf) · [Setup, controls and credits](SYNC)
+SYNC provides MIDI, Ableton Link and Pulse clock plus bidirectional Link Audio. FX RACK processes live inputs through OP-1 effects and records the result as a mono WAV.
+
+[Device page](https://volkerjunginger.github.io/OP-1/sync.html) · [Download both devices + manual](SYNC/SYNC-2.0.2-FXRACK-1.0.1.zip) · [Manual PDF](SYNC/SYNC-2.0-Manual-EN.pdf) · [Installation, source and credits](SYNC)
+
+## one to many
+
+TRACE 1.0.2 follows audio envelopes. TILT 1.0.0 and TWIST 1.0.0 generate related modulation signals. TANGLE 1.0.0 is a four-oscillator polyphonic synth.
+
+[Device page](https://volkerjunginger.github.io/OP-1/one-to-many.html) · [Download all four devices + manual](One-To-Many/One-To-Many-1.0.zip) · [Manual PDF](One-To-Many/One-To-Many-1.0-Manual-EN.pdf) · [Installation and credits](One-To-Many)
 
 ## FLUKE, HITS, FLUX and GRIP
 
@@ -14,7 +22,7 @@ Tools and plugins for the **original Teenage Engineering OP-1**.
 
 GRIP 1.0.4 hides Kick SC and Hold on synth FX. Kick SC is available on drum FX with HITS selected; Hold is available on drum and master FX with HITS and FLUKE Drum active.
 
-[Device page](https://volkerjunginger.github.io/OP-1/) · [Download all four](docs/downloads/op1-devices.zip) · [Illustrated manual](docs/manuals/FLUKE%20v.2.0.0%20Manual.pdf) · [Installation and source](Fluke)
+[Device page](https://volkerjunginger.github.io/OP-1/fluke.html) · [Download all four](docs/downloads/op1-devices.zip) · [Illustrated manual](docs/manuals/FLUKE%20v.2.0.0%20Manual.pdf) · [Installation and source](Fluke)
 
 ## ESC Delay Trio
 

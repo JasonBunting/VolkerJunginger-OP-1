@@ -2,7 +2,7 @@
 
 Four Opus plugins for the **original Teenage Engineering OP-1**, firmware **246**.
 
-[Device page](https://volkerjunginger.github.io/OP-1/) · [Download all four](../docs/downloads/op1-devices.zip) · [Illustrated manual](../docs/manuals/FLUKE%20v.2.0.0%20Manual.pdf) · [Build from source](Source/README.md)
+[Device page](https://volkerjunginger.github.io/OP-1/fluke.html) · [Download all four](../docs/downloads/op1-devices.zip) · [Illustrated manual](../docs/manuals/FLUKE%20v.2.0.0%20Manual.pdf) · [Build from source](Source/README.md)
 
 | Device | Version | What it does |
 | --- | --- | --- |

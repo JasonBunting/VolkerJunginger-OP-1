@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="TRACE, TILT, TWIST and TANGLE for the original OP-1.">
+<title>one to many · ESC_CODE</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body id="top">
+<header class="header wrap"><a href="index.html" class="brand"><img src="screens/esc-code.png" alt="ESC_CODE" width="42" height="24"></a><nav aria-label="OP-1 suites"><a href="fluke.html">FLUKE</a><a href="one-to-many.html" aria-current="page">one to many</a><a href="sync.html">SYNC + FX RACK</a></nav></header>
+<main class="wrap">
+<section class="hero" aria-labelledby="hero-title">
+  <div class="intro"><p class="eyebrow">OPUS PLUGINS FOR THE ORIGINAL OP-1</p><h1 id="hero-title" class="suite-title">one to many</h1><p class="hero-subtitle">Modulation and synthesis for OP-1</p><p class="lede">Turn one input, one clock or one played note into several related signals. Use TRACE, TILT and TWIST to shape movement, or play TANGLE as a four-oscillator synthesizer.</p>
+  <div class="actions"><a class="button primary" href="downloads/One-To-Many-1.0.zip" download>Download devices + manual (ZIP) ↘</a><a class="button" href="manuals/One-To-Many-1.0-Manual-EN.pdf">Manual (PDF) ↗</a><a class="text-link" href="#credits">Credits</a></div></div>
+  <div class="hero-screens" aria-label="Device screens"><a href="#trace"><img src="screens/trace-overview.png" alt=""><span>TRACE</span></a><a href="#tilt"><img src="screens/tilt-spread.png" alt=""><span>TILT</span></a><a href="#twist"><img src="screens/twist-fold.png" alt=""><span>TWIST</span></a><a href="#tangle"><img src="screens/tangle-main.png" alt=""><span>TANGLE</span></a></div>
+</section><div class="compat"><span>COMPATIBILITY</span><p>Original OP-1, firmware 246. TRACE requires OPUS Core 2.58+. TILT, TWIST and TANGLE require Core 2.31+.</p></div><section class="device" id="trace" aria-labelledby="trace-title">
+  <div class="device-copy"><p class="eyebrow">ENVELOPE FOLLOWER · <span class="version">1.0.2</span></p><h2 id="trace-title">TRACE</h2><p>Turn the dynamics of an input into five modulation envelopes.</p><ul><li>Use microphone, line input, radio or USB. Receive Ableton Link Audio with <a class="text-link" href="sync.html#sync">SYNC</a>.</li><li>Create variations with inversion and delay. Freeze a complete take or loop a single lane while the others follow live audio.</li><li>Send each lane to an instrument or envelope control and an effect parameter.</li></ul></div>
+  <figure><img src="screens/trace-overview.png" alt="Five TRACE envelope lanes and freeze, invert, delay and modulation controls" loading="lazy"><figcaption>TRACE OVERVIEW</figcaption></figure>
+</section><section class="device reverse" id="tilt" aria-labelledby="tilt-title">
+  <div class="device-copy"><p class="eyebrow">FREQUENCY AND PHASE MODULATION · <span class="version">1.0.0</span></p><h2 id="tilt-title">TILT</h2><p>Spread five LFOs in rate and phase around C, the centre lane.</p><ul><li>TILT changes the rate ratios. ROT shifts relative phase.</li><li>Set a free-running period or use a tempo division. Configure the waveform, depth and destinations on each lane.</li></ul></div>
+  <figure><img src="screens/tilt-spread.png" alt="TILT overview with the five LFO frequencies spread around C" loading="lazy"><figcaption>TILT OVERVIEW</figcaption></figure>
+</section><section class="device" id="twist" aria-labelledby="twist-title">
+  <div class="device-copy"><p class="eyebrow">RANDOM MORPH AND FOLD · <span class="version">1.0.0</span></p><h2 id="twist-title">TWIST</h2><p>Morph five related modulation curves from regular waves to smooth random.</p><ul><li>A keeps its base waveform. The effect of RAND and FOLD increases from A to E.</li><li>Assign separate modulation depths to RAND and FOLD and drive them with an internal sine or one of the five lanes.</li></ul></div>
+  <figure><img src="screens/twist-fold.png" alt="TWIST overview with five progressively transformed waveforms" loading="lazy"><figcaption>RAND AND FOLD</figcaption></figure>
+</section><section class="device reverse" id="tangle" aria-labelledby="tangle-title">
+  <div class="device-copy"><p class="eyebrow">POLYPHONIC SYNTHESIZER · <span class="version">1.0.0</span></p><h2 id="tangle-title">TANGLE</h2><p>Play four oscillators per note. Shape the result with TILT, ROT, RAND and FOLD.</p><ul><li>Hold Shift to choose sine, triangle, square, rising ramp or falling ramp for each oscillator.</li><li>Play up to four notes at once. Assign a modulator to one of the four instrument parameters for hands-free movement.</li></ul></div>
+  <div class="gallery"><figure><img src="screens/tangle-main.png" alt="TANGLE instrument screen showing four oscillators" loading="lazy"><figcaption>INSTRUMENT PAGE</figcaption></figure><figure><img src="screens/tangle-shift.png" alt="TANGLE Shift page showing oscillator waveform choices" loading="lazy"><figcaption>SHIFT WAVEFORMS</figcaption></figure></div>
+</section><section class="credits" id="credits" aria-labelledby="credits-title">
+<h2 id="credits-title">Credits</h2>
+<p>Developed by <a href="https://github.com/VolkerJunginger/OP-1">Volker Junginger / ESC_CODE</a> for the original OP-1 by Teenage Engineering. Thanks to LizardMan for <a href="https://github.com/LizardMan245/opus">OPUS and the Plugin Kit</a>. See the <a href="credits/opus-license.txt">OPUS license</a> and <a href="credits/opus-kit-readme.md">additional kit terms</a>.</p>
+<p>TWIST takes TILT’s five-lane structure into random morphing and wavefolding. TANGLE develops ideas from both devices.</p>
+<p>The display images are previews from the plugins’ drawing routines. The preview typeface is <a href="https://github.com/be5invis/Iosevka">Iosevka</a> by Belleve Invis and contributors. See its <a href="credits/Iosevka-OFL.md">SIL Open Font License</a> and the <a href="credits/device-gpl.txt">device GPL license</a>.</p>
+</section>
+</main>
+<footer class="wrap footer"><a href="index.html" class="brand"><img src="screens/esc-code.png" alt="ESC_CODE" width="42" height="24"></a><a class="text-link" href="#credits">Credits</a><a class="text-link" href="#top">Back to top ↑</a></footer>
+</body>
+</html>

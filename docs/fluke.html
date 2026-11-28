@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Meet FLUKE, HITS, FLUX and GRIP, four Opus devices for the original OP-1.">
+<title>OP-1 Devices · FLUKE, HITS, FLUX &amp; GRIP</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body id="top">
+<header class="header wrap"><a href="index.html" class="brand"><img src="screens/esc-code.png" alt="ESC_CODE" width="42" height="24"></a><nav aria-label="OP-1 suites"><a href="fluke.html" aria-current="page">FLUKE</a><a href="one-to-many.html">one to many</a><a href="sync.html">SYNC + FX RACK</a></nav></header>
+<main class="wrap">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="intro">
+      <p class="eyebrow">OPUS PLUGINS FOR THE ORIGINAL OP-1</p>
+      <h1 id="hero-title">FLUKE</h1>
+      <p class="hero-subtitle">Generative Sequencer and Drums for OP-1</p>
+      <p class="lede">Play evolving melodies and six-lane drum patterns with FLUKE. Build a kit with HITS, set each pad in motion with FLUX, and shape the dynamics with GRIP.</p>
+      <div class="actions"><a class="button primary" href="downloads/op1-devices.zip" download>Download devices + manual (ZIP) <span aria-hidden="true">↘</span></a><a class="button" href="manuals/FLUKE%20v.2.0.0%20Manual.pdf">Manual (PDF) <span aria-hidden="true">↗</span></a></div>
+    </div>
+    <div class="hero-screens" aria-label="Device screens">
+      <a href="#fluke"><img src="screens/fluke.png" alt=""><span>FLUKE</span></a>
+      <a href="#hits"><img src="screens/hits.png" alt=""><span>HITS</span></a>
+      <a href="#flux"><img src="screens/flux.png" alt=""><span>FLUX</span></a>
+      <a href="#grip"><img src="screens/grip.png" alt=""><span>GRIP</span></a>
+    </div>
+  </section>
+  <div class="compat"><span>COMPATIBILITY</span><p>Original OP-1, firmware 246. The full set requires Opus core 2.57 or newer.</p></div>
+
+  <section class="device" id="fluke" aria-labelledby="fluke-title">
+    <div class="device-copy">
+      <p class="eyebrow">GENERATIVE SEQUENCER</p><h2 id="fluke-title">FLUKE 2.0.4</h2>
+      <p>Load FLUKE in Synth for a fresh melody, or in Drum to build rhythms across up to six note lanes. Play from the OP-1 keyboard and reshape the pattern as it runs.</p>
+      <ul><li>Choose a scale and play root notes from the keyboard. Use Styles and Density to reshape the rhythm, or switch to Pulses for evenly spaced Euclidean patterns.</li><li>In Drums, use ALL to shape the kit together or Edit to give each lane its own length, rate and rhythmic feel. Rotate shifts the pattern, and Cut jumps back to the start in sync.</li><li>Capture a melody or the complete drum pattern with Lift, try a variation, and use Drop to return to it.</li></ul>
+    </div>
+    <div class="gallery">
+      <figure><img src="screens/fluke.png" alt="FLUKE Melody screen with its pattern and root-note keyboard" loading="lazy"><figcaption>MELODY MODE</figcaption></figure>
+      <figure><img src="screens/fluke-drums.png" alt="FLUKE Drum All screen showing multiple drum lanes" loading="lazy"><figcaption>DRUM ALL</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="device reverse" id="hits" aria-labelledby="hits-title">
+    <div class="device-copy">
+      <p class="eyebrow">DRUM SYNTHESIZER</p><h2 id="hits-title">HITS 1.0.4</h2>
+      <p>Build a kit from synthesized kicks, metallic percussion, plucks and noise. All 24 pads generate their sounds as you play.</p>
+      <ul><li>Choose from 17 models adapted from Braids designs.</li><li>Shape each pad with pitch, timbre, length and model-specific controls.</li><li>Use choke groups to make pads cut each other off, and add grit with Decimate. When FLUKE is active, HITS shows its assigned drum keys and the lane you’re editing.</li></ul>
+    </div>
+    <figure><img src="screens/hits.png" alt="HITS drum engine screen with fighter artwork and FLUKE keyboard overlay" loading="lazy"><figcaption>HITS WITH THE FLUKE KEYBOARD OVERLAY</figcaption></figure>
+  </section>
+
+  <section class="device" id="flux" aria-labelledby="flux-title">
+    <div class="device-copy">
+      <p class="eyebrow">PER-PAD MODULATION</p><h2 id="flux-title">FLUX 1.0.5</h2>
+      <p>Give each HITS pad two independent LFOs on the drum LFO page. Both keep running between hits, so the next hit picks up the current phase.</p>
+      <ul><li>Set waveform, rate, depth and destination independently for LFO A and B.</li><li>Choose from sine, triangle, rising ramp, falling ramp and square.</li><li>Modulate length, level, pitch, timbre, color, low cut or high cut.</li></ul>
+      <p class="requirement">Requires the updated HITS build.</p>
+    </div>
+    <figure><img src="screens/flux.png" alt="FLUX drum LFO page showing two modulation traces and the waveform, rate, depth and target controls" loading="lazy"><figcaption>DRUM LFO PAGE</figcaption></figure>
+  </section>
+
+  <section class="device reverse" id="grip" aria-labelledby="grip-title">
+    <div class="device-copy">
+      <p class="eyebrow">COMPRESSOR</p><h2 id="grip-title">GRIP 1.0.4</h2>
+      <p>Shape the dynamics of synths, drums or the master mix. Blend the compressed signal back in with Mix, or use the HITS kick to duck an instrument.</p>
+      <ul><li>RMS detection and program-dependent compression.</li><li>Set threshold, ratio, attack and release, then fine-tune the response with Knee and Range. Use Makeup and Mix to blend in the compressed signal.</li><li>Optional HITS kick sidechain on drum FX.</li></ul>
+      <p class="requirement">GRIP runs on its own. With HITS selected, White push toggles Kick SC on drum FX. Orange push toggles Hold on drum and master FX when HITS is installed and FLUKE is active as the drum sequencer. Kick SC and Hold are hidden on synth FX.</p>
+    </div>
+    <figure><img src="screens/grip.png" alt="GRIP compressor effect screen" loading="lazy"><figcaption>GRIP EFFECT PAGE</figcaption></figure>
+  </section>
+  <section class="credits" id="install">
+    <h2>Install</h2>
+    <p>Back up and delete earlier versions from the OP-1’s mods folder, then eject and restart. Extract the ZIP, copy the .opmod files to mods, eject, and restart again. Update HITS and FLUX together.</p>
+    <p><a href="https://github.com/VolkerJunginger/OP-1/tree/main/Fluke/Source">Device source and build notes</a></p>
+  </section>
+
+  <section class="credits" id="credits" aria-labelledby="credits-title">
+    <h2 id="credits-title">Credits</h2>
+    <p>FLUKE was created by <a href="https://github.com/VolkerJunginger/OP-1">Volker Junginger / ESC_CODE</a>, who also adapted FLUKE and HITS for Opus and designed their interfaces. FLUX is credited to <a href="credits/flux-manifest.txt">ESC_CODE in its plugin manifest</a>, and GRIP to <a href="credits/grip-manifest.txt">ESC_CODE</a>. Thanks to LizardMan for <a href="https://github.com/LizardMan245/opus">Opus and the Plugin Kit</a>, and to <a href="https://teenage.engineering/guides/op-1">Teenage Engineering</a> for the original OP-1 hardware and interface references.</p>
+    <p>FLUKE adapts note generation and quantization from <a href="https://github.com/pichenettes/eurorack/tree/master/marbles">Mutable Instruments’ Marbles</a>. Its groove design draws on <a href="https://pichenettes.github.io/mutable-instruments-documentation/modules/grids/manual/">Grids’ density and map interpolation</a>. HITS adapts drum synthesis <a href="https://github.com/pichenettes/eurorack/tree/master/braids">designs from Braids</a>. Thanks to Emilie Gillet and Mutable Instruments. The Marbles and Braids adaptations carry MIT notices in the project source. See the <a href="credits/LICENSE-Marbles.txt">Marbles MIT notice</a>.</p>
+    <p>FLUKE’s design references include <a href="https://maxforlive.com/library/device/8357/">Iftah’s Sting</a>, <a href="https://torsoelectronics.com/downloads/t-1/manual/T-1%20User%20Manual.pdf">Torso T-1</a> and <a href="https://www.korg.com/us/products/dj/sq_1/">classic Korg sequencers</a>. Its rhythm design draws on <a href="https://epub.jku.at/obvulihs/download/pdf/3294852#page=150">Richard Vogl’s drum-pattern research</a>, <a href="https://llaudioll.de/proaudio/pdfs/texte/cvachovec_mikrorhythmus.pdf">Christian Cvachovec’s work on microtiming</a>, René-Pierre Bardet’s <a href="https://kansalliskirjasto.finna.fi/Record/vaari.2044059"><cite>260 Drum Machine Patterns</cite></a> and <a href="https://general-theory-of-rhythm.org/diversity-of-grooves-its-all-about-da-weight/">Malcolm Braff’s work on groove and interacting rhythmic layers</a>.</p>
+    <p><a href="https://www.soundhack.com/freeware/">SoundHack and Tom Erbe’s +decimate</a> inspired HITS’ bit reduction. Capcom’s <a href="https://www.streetfighter.com/30th/"><cite>Street Fighter II</cite></a> inspired the original fighter illustrations. GRIP’s RMS detection and program-dependent gain response draw on the <a href="https://dbxpro.com/en/products/160a">dbx 160A</a>.</p>
+    <p>The screen images are desktop previews. The original FLUKE preview assets use <a href="https://github.com/be5invis/Iosevka">Iosevka</a> by Belleve Invis and contributors under the <a href="https://openfontlicense.org/">SIL Open Font License</a>.</p>
+  </section>
+</main>
+<footer class="wrap footer"><a href="index.html" class="brand"><img src="screens/esc-code.png" alt="ESC_CODE" width="42" height="24"></a><a class="text-link" href="#credits">Credits</a><a class="text-link" href="#top">Back to top ↑</a></footer>
+</body>
+</html>

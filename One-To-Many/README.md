@@ -1,0 +1,22 @@
+# one to many
+
+TRACE, TILT and TWIST are modulators. TANGLE is an instrument. TRACE can receive Link Audio when SYNC is installed and Link Audio receive is enabled.
+
+[Download devices and manual (ZIP)](https://raw.githubusercontent.com/VolkerJunginger/OP-1/main/One-To-Many/One-To-Many-1.0.zip) · [English manual (PDF)](https://raw.githubusercontent.com/VolkerJunginger/OP-1/main/One-To-Many/One-To-Many-1.0-Manual-EN.pdf) · [Device page and credits](https://volkerjunginger.github.io/OP-1/one-to-many.html)
+
+| Device | Version | Function |
+| --- | --- | --- |
+| TRACE | 1.0.2 | Five envelope followers derived from live audio. |
+| TILT | 1.0.0 | Five LFOs with shared rate spread and phase rotation. |
+| TWIST | 1.0.0 | Five LFOs with smooth random morphing and wavefolding. |
+| TANGLE | 1.0.0 | Four-oscillator polyphonic instrument with tilt, rotation, random morphing and fold. |
+
+## Installation
+
+Use the original Teenage Engineering OP-1 with firmware 246 and OPUS. Delete older copies from the mods folder and restart the OP-1. Reconnect in disk mode, copy the .opmod files into the mods folder, eject and restart. Enable the devices in OPUS.
+
+## Credits
+
+Developed by Volker Junginger / ESC_CODE. Thanks to LizardMan and the OPUS contributors. See the [full credits and licenses](https://volkerjunginger.github.io/OP-1/one-to-many.html#credits).
+
+[Device build sources](One-To-Many-1.0-Source.zip)
