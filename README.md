@@ -12,7 +12,9 @@ SYNC provides MIDI, Ableton Link and Pulse clock plus bidirectional Link Audio. 
 
 ## one to many
 
-TRACE 1.0.2 follows audio envelopes. TILT 1.0.0 and TWIST 1.0.0 generate related modulation signals. TANGLE 1.0.0 is a four-oscillator polyphonic synth.
+TRACE 1.0.3 follows audio envelopes. TILT 1.0.1 and TWIST 1.0.1 generate related modulation signals. TANGLE 1.0.0 is a four-oscillator polyphonic synth.
+
+Internal modulation depth now scales to the travel available in each direction. TRACE delay uses only the available upward travel.
 
 [Device page](https://volkerjunginger.github.io/OP-1/one-to-many.html) · [Download all four devices + manual](One-To-Many/One-To-Many-1.0.zip) · [Manual PDF](One-To-Many/One-To-Many-1.0-Manual-EN.pdf) · [Installation and credits](One-To-Many)
 

@@ -6,10 +6,14 @@ TRACE, TILT and TWIST are modulators. TANGLE is an instrument. TRACE can receive
 
 | Device | Version | Function |
 | --- | --- | --- |
-| TRACE | 1.0.2 | Five envelope followers derived from live audio. |
-| TILT | 1.0.0 | Five LFOs with shared rate spread and phase rotation. |
-| TWIST | 1.0.0 | Five LFOs with smooth random morphing and wavefolding. |
+| TRACE | 1.0.3 | Five envelope followers derived from live audio. |
+| TILT | 1.0.1 | Five LFOs with shared rate spread and phase rotation. |
+| TWIST | 1.0.1 | Five LFOs with smooth random morphing and wavefolding. |
 | TANGLE | 1.0.0 | Four-oscillator polyphonic instrument with tilt, rotation, random morphing and fold. |
+
+## Modulation update
+
+Internal modulation depth now scales to the travel available in each direction. TRACE delay uses only the available upward travel. TILT, TRACE and TWIST were tested on the original OP-1.
 
 ## Installation
 
