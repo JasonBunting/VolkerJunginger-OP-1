@@ -1,0 +1,12 @@
+/* Delay Trio additions to the shared FLUKE site stylesheet. */
+.control-details { border-top: 1px solid var(--line); margin-top: 24px; padding-top: 16px; }
+.control-details summary { color: var(--blue); cursor: pointer; font-size: .88rem; font-weight: 600; }
+.control-details summary:hover { color: var(--accent); }
+.control-details h3 { font: 600 .73rem/1.5 var(--mono); letter-spacing: .06em; margin: 22px 0 10px; color: var(--muted); }
+.encoder-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin: 0; }
+.encoder-grid > div { padding-left: 12px; border-left: 2px solid var(--knob); }
+.encoder-grid dt { font: 600 .67rem/1.5 var(--mono); color: var(--knob); text-transform: uppercase; letter-spacing: .05em; }
+.encoder-grid dd { margin: 3px 0 0; font-size: .88rem; line-height: 1.5; }
+.encoder-grid small { display: block; color: var(--muted); }
+.blue { --knob: #4d9eff; } .green { --knob: #00ed95; } .white { --knob: #fff; } .orange { --knob: #ff3a5d; }
+.device .note { font-size: .85rem; color: var(--muted); }

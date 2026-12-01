@@ -6,10 +6,6 @@
 #include "screen_file.h"
 static char screen_path[256];
 static struct opl_self *native_self;
-#include "encoder_speed.h"
-static struct encoder_speed bubbler_speed;
-static void bubbler_expire(void) { bubbler_speed.burst = 0; }
-
 static void unpack_ui(const short p[8]) {
  struct native_ui *u=page_ui(); u->transpose=((unsigned short)p[6]>>15)|(((unsigned short)p[4]>>15)<<1)|(((unsigned short)p[5]>>15)<<2)|((((unsigned short)p[7]>>14)&1u)<<3);if(u->transpose>9)u->transpose=0;
 }
@@ -49,7 +45,6 @@ static int navigation_filter(int code, int pressed)
  struct native_instance *instance = fx->state;
  if (instance->magic != 0x45534332u) return 0;
  instance->ui.extra_page[0] = arrow;
- bubbler_expire();
  navigation_taken[arrow] = 1;
  return 1;
 }
@@ -57,7 +52,6 @@ static int page_key(struct opus_page *pg,int code,int pressed) {
  short p[8];if(!page_values(pg,p) || opus_fn_held())return 0;
  if(pg->where==2)return 1;
  viewed_owner=0;viewed_frame=frame_number;
- if(pressed)bubbler_expire();
  int handled=key(code,pressed);if(handled)commit(pg,p);return handled;
 }
 static int esc_density_turn(int value,int detents)
@@ -78,12 +72,6 @@ static int page_turn(struct opus_page *pg,int encoder,int detents) {
  if(pg->where==2)return 1;
  viewed_owner=0;viewed_frame=frame_number;
  int d=clamp(detents,-64,64);
- int shift=fw_shift_held();
- int extra=page_ui()->extra_page[0];
- int tag=encoder+4*shift+8*(shift&&extra)+16*(shift&&extra&&encoder==2&&page_ui()->res_edit[0]);
- if(shift&&extra&&encoder==0)bubbler_expire();
- else d=clamp(encoder_speed_turn(&bubbler_speed, native_self, bubbler_expire, pg->par, tag, d),-64,64);
-
  
  if(!(fw_shift_held() && BUBBLER.shift_knob && BUBBLER.shift_knob(p,encoder,d))) {
   if(encoder==2 && !fw_shift_held()){struct bb_params q;bb_decode(p,&q);q.density=esc_density_turn(q.density,d);bb_encode(p,&q);}else{int step=BUBBLER.limits[encoder][2]/8;
