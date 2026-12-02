@@ -6,7 +6,7 @@ TRACE, TILT and TWIST are modulators. TANGLE is an instrument. TRACE can receive
 
 | Device | Version | Function |
 | --- | --- | --- |
-| TRACE | 1.0.3 | Five envelope followers derived from live audio. |
+| TRACE | 1.0.5 | Five envelope followers derived from live audio. |
 | TILT | 1.0.1 | Five LFOs with shared rate spread and phase rotation. |
 | TWIST | 1.0.1 | Five LFOs with smooth random morphing and wavefolding. |
 | TANGLE | 1.0.0 | Four-oscillator polyphonic instrument with tilt, rotation, random morphing and fold. |
@@ -15,9 +15,17 @@ TRACE, TILT and TWIST are modulators. TANGLE is an instrument. TRACE can receive
 
 Internal modulation depth now scales to the travel available in each direction. TRACE delay uses only the available upward travel. TILT, TRACE and TWIST were tested on the original OP-1.
 
+## TRACE 1.0.5
+
+TRACE uses the OPUS input callback for microphone and radio capture. With
+SYNC 2.0.10 or newer routing Link Audio to Tape/Sampler, choose **MIC**
+on TRACE's ENV page to follow the built-in microphone while Tape/Sampler
+receives the audio from Live. The parallel microphone route was verified
+on the original OP-1.
+
 ## Installation
 
-Use the original Teenage Engineering OP-1 with firmware 246 and OPUS. Delete older copies from the mods folder and restart the OP-1. Reconnect in disk mode, copy the .opmod files into the mods folder, eject and restart. Enable the devices in OPUS.
+Use the original Teenage Engineering OP-1 with firmware 246 and OPUS. TRACE requires OPUS Core 2.69 or newer. Delete older copies from the mods folder and restart the OP-1. Reconnect in disk mode, copy the .opmod files into the mods folder, eject and restart. Enable the devices in OPUS.
 
 ## Credits
 
