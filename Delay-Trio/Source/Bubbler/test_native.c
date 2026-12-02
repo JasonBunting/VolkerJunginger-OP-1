@@ -116,6 +116,10 @@ static void test_navigation(void)
  puts("Shift arrows passed through pre-core routing, page/instance guards and paired releases");
 }
 static void process(int i,short buf[64]){registered->mono(&fx[i],buf,params[i]);}
+static void (*expire_turn)(void);
+void opus_key_timer(struct opl_self *self, unsigned ms, void (*fn)(void))
+{ (void)self; assert(ms == 120); expire_turn = fn; }
+
 int main(void){
  struct opl_self self={sizeof self,"esc.test","/yaffs2/mod/esc.test",0};
  assert(opl_init(&self)==0&&registered&&registered->page_key&&registered->page_turn&&registered->screen_draw);
@@ -123,6 +127,28 @@ int main(void){
  for(int i=0;i<2;++i){fx[i].state=calloc(1,n.state);fx[i].bulk=calloc(1,n.bulk);fx[i].fast=n.fast?calloc(1,n.fast):0;assert(fx[i].state&&fx[i].bulk);memcpy(params[i],registered->defaults,sizeof params[i]);registered->init(&fx[i]);}
  registered->screen_init(t_screen);draw(0);assert(t_frames==1&&t_paths>0&&t_text>=8);
  test_navigation();draw(0);
+ /* Normal page turns arrive in detents, with one replaceable timer. */
+ short original_time=params[0][0];
+ int step=registered->limits[0][2]/8;
+ params[0][0]=10*step;
+ turn(0,0,1);turn(0,0,1);turn(0,0,1);
+ assert(params[0][0]==14*step && expire_turn);
+ expire_turn();
+ turn(0,0,1);assert(params[0][0]==15*step);
+ turn(0,0,-1);assert(params[0][0]==14*step);
+ expire_turn();
+ const int factors[]={1,1,2,2,2,4,4,4,4,8};
+ for(unsigned i=0;i<sizeof factors/sizeof factors[0];++i) {
+  params[0][0]=step;
+  turn(0,0,1);
+  assert(params[0][0]==(1+factors[i])*step);
+ }
+ short second_time=params[1][0];
+ params[1][0]=step;
+ turn(1,0,1);assert(params[1][0]==2*step);
+ params[1][0]=second_time; /* Restore the second instance for recall checks. */
+ expire_turn();
+ params[0][0]=original_time;
  int objects=t_constructed,sets=t_sets;draw(0);assert(t_constructed==objects&&t_sets==sets);
  short original[8];memcpy(original,params[1],sizeof original);
  turn(0,0,2);assert(params[0][0]!=params[1][0]);assert(!memcmp(original,params[1],sizeof original));
