@@ -12,7 +12,7 @@ SYNC provides MIDI, Ableton Link and Pulse clock plus bidirectional Link Audio. 
 
 ## one to many
 
-TRACE 1.0.5 follows audio envelopes and can use the built-in microphone while SYNC routes Link Audio to Tape/Sampler. TILT 1.0.1 and TWIST 1.0.1 generate related modulation signals. TANGLE 1.0.0 is a four-oscillator polyphonic synth.
+TRACE 1.0.6 follows audio envelopes and can use the built-in microphone while SYNC routes Link Audio to Tape/Sampler. TILT 1.0.1 and TWIST 1.0.1 generate related modulation signals. TANGLE 1.0.0 is a four-oscillator polyphonic synth.
 
 Internal modulation depth now scales to the travel available in each direction. TRACE delay uses only the available upward travel.
 
