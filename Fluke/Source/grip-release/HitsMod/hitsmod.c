@@ -6,7 +6,7 @@
 enum {
     LFO_COUNT = 2, OSC_COUNT = HITS_MOD_PADS * LFO_COUNT,
     TARGETS_PER_WORD = 4, PARAM_COUNT = OSC_COUNT + OSC_COUNT / TARGETS_PER_WORD,
-    RATE_COUNT = 64
+    RATE_COUNT = 64, DIV_COUNT = 19, SYNC_BIT = 0x8000
 };
 enum wave { SINE, TRIANGLE, RAMP_UP, RAMP_DOWN, SQUARE, WAVE_COUNT };
 static const char *const waveform_target_names[TARGET_COUNT] = {
@@ -18,7 +18,7 @@ static const char *const target_names[TARGET_COUNT] = {
 };
 
 struct setting {
-    unsigned rate, depth, wave, target;
+    unsigned rate, depth, wave, target, sync;
 };
 
 struct oscillator {
@@ -37,6 +37,17 @@ static const unsigned short periods[RATE_COUNT] = {
     100, 120, 140, 160, 180, 200, 220, 240, 260, 280, 300, 320, 340, 360, 380, 400,
     420, 450, 480, 510, 540, 570, 600, 650, 700, 750, 800, 850, 900, 950, 1000, 1100,
     1200, 1350, 1500, 1650, 1800, 2000, 2300, 2600, 3000, 3500, 4000, 4750, 5500, 6500, 8000, 10000
+};
+
+/* TILT's straight, dotted and triplet durations, in 96 PPQN. */
+static const unsigned short division_ticks[DIV_COUNT] = {
+    768, 576, 512, 384, 288, 256, 192, 144, 128, 96,
+    72, 64, 48, 36, 32, 24, 18, 16, 12
+};
+static const char *const division_names[DIV_COUNT] = {
+    "2/1", "1/1d", "1/1t", "1/1", "1/2d", "1/2t", "1/2",
+    "1/4d", "1/4t", "1/4", "1/8d", "1/8t", "1/8",
+    "1/16d", "1/16t", "1/16", "1/32d", "1/32t", "1/32"
 };
 
 static const short quarter_sine[33] = {
@@ -72,8 +83,11 @@ static struct setting unpack(short value)
 {
     unsigned word = (unsigned short)value;
     unsigned wave = (word >> 11) & 7u;
-    return (struct setting){word & 63u, (word >> 6) & 31u,
-                            wave < WAVE_COUNT ? wave : SINE, (word >> 14) & 1u};
+    unsigned rate = word & 63u;
+    unsigned sync = !!(word & SYNC_BIT);
+    if (sync && rate >= DIV_COUNT) rate = DIV_COUNT - 1;
+    return (struct setting){rate, (word >> 6) & 31u, wave < WAVE_COUNT ? wave : SINE,
+                            (word >> 14) & 1u, sync};
 }
 
 static struct setting read_setting(const volatile short *params, unsigned index)
@@ -142,18 +156,29 @@ static void tick(struct opus_lfo *lfo)
     if (clock->started && clock->last_block == block_clock)
         return;
     unsigned elapsed = clock->started ? block_clock - clock->last_block : 1;
+    unsigned measured = 0, phases[DIV_COUNT];
     for (unsigned pad = 0; pad < HITS_MOD_PADS; ++pad) {
         int offsets[TARGET_COUNT] = {0};
         for (unsigned index = 0; index < LFO_COUNT; ++index) {
             unsigned param = pad * LFO_COUNT + index;
             struct setting setting = read_setting(lfo->params, param);
             struct oscillator *osc = &clock->osc[param];
-            unsigned step = osc->step;
-            if (!step || osc->rate != setting.rate) {
-                osc->step = lfo_phase_step(setting.rate);
-                osc->rate = (unsigned char)setting.rate;
+            if (setting.sync) {
+                unsigned bit = 1u << setting.rate;
+                if (!(measured & bit)) {
+                    phases[setting.rate] = opus_tempo_phase(division_ticks[setting.rate]);
+                    measured |= bit;
+                }
+                osc->phase = phases[setting.rate];
+                osc->step = 0;
+            } else {
+                unsigned step = osc->step;
+                if (!step || osc->rate != setting.rate) {
+                    osc->step = lfo_phase_step(setting.rate);
+                    osc->rate = (unsigned char)setting.rate;
+                }
+                osc->phase += (elapsed - 1) * step + osc->step;
             }
-            osc->phase += (elapsed - 1) * step + osc->step;
             if (setting.depth) {
                 int delta = wave_value(setting.wave, osc->phase) * (int)setting.depth / 31;
                 offsets[setting.target] += delta;
@@ -209,6 +234,25 @@ static int control_pad(void)
     return (unsigned)pad < HITS_MOD_PADS ? pad : -1;
 }
 
+static unsigned nearest_rate(unsigned current, int sync)
+{
+    struct opus_tempo tempo = {.size = sizeof tempo};
+    opus_tempo(&tempo);
+    unsigned mbpm = tempo.mbpm ? tempo.mbpm : 120000;
+    unsigned duration = sync ? 625000u * division_ticks[current] / mbpm : periods[current];
+    unsigned count = sync ? RATE_COUNT : DIV_COUNT;
+    unsigned best = 0, distance = ~0u;
+    for (unsigned i = 0; i < count; ++i) {
+        unsigned candidate = sync ? periods[i] : 625000u * division_ticks[i] / mbpm;
+        unsigned delta = candidate > duration ? candidate - duration : duration - candidate;
+        if (delta < distance) {
+            best = i;
+            distance = delta;
+        }
+    }
+    return best;
+}
+
 static int select_lfo(struct opus_page *page, int key, int pressed)
 {
     if (key == HITS_FLUKE_CONNECT_KEY)
@@ -217,11 +261,21 @@ static int select_lfo(struct opus_page *page, int key, int pressed)
         return 0;
     if (key == 0x3e)
         return hits_fluke_hold_key(pressed);
-    if (key != 0x3b)
+    if (key != 0x3b && key != 0x3c)
         return 0;
-    if (pressed && control_pad() >= 0) {
+    int pad = pressed ? control_pad() : -1;
+    if (pad >= 0) {
         flux_expire();
-        active_lfo[page->slot] ^= 1u;
+        if (key == 0x3b) {
+            active_lfo[page->slot] ^= 1u;
+        } else {
+            unsigned index = (unsigned)pad * LFO_COUNT + active_lfo[page->slot];
+            unsigned word = (unsigned short)page->par[index];
+            struct setting setting = unpack((short)word);
+            unsigned rate = nearest_rate(setting.rate, setting.sync);
+            page->par[index] = (short)((word & ~(SYNC_BIT | 63u)) | rate |
+                                      (setting.sync ? 0u : SYNC_BIT));
+        }
     }
     return 1;
 }
@@ -243,26 +297,34 @@ static int edit_lfo(struct opus_page *page, int encoder, int detents)
         return 1;
     unsigned index = (unsigned)pad * LFO_COUNT + active_lfo[page->slot];
     struct setting setting = unpack(page->par[index]);
-    if (encoder == 1 || encoder == 2)
+    if ((encoder == 1 && !setting.sync) || encoder == 2)
         detents = encoder_speed_turn(&flux_speed, plugin, flux_expire, page->par, (int)index * 4 + encoder, detents);
     else
         flux_expire();
     switch (encoder) {
     case 0: setting.wave = turn_value(setting.wave, detents, WAVE_COUNT - 1); break;
-    case 1: setting.rate = turn_value(setting.rate, detents, RATE_COUNT - 1); break;
+    case 1:
+        setting.rate = setting.sync ? turn_value(setting.rate, -detents, DIV_COUNT - 1)
+                                    : turn_value(setting.rate, detents, RATE_COUNT - 1);
+        break;
     case 2: setting.depth = turn_value(setting.depth, detents, 31); break;
-    case 3:
-        setting = read_setting(page->par, index);
-        edit_target(page->par, index, turn_value(setting.target, detents, TARGET_COUNT - 1));
+    case 3: {
+        unsigned target = read_setting(page->par, index).target;
+        edit_target(page->par, index, turn_value(target, detents, TARGET_COUNT - 1));
         return 1;
+    }
     default: return 0;
     }
-    page->par[index] = (short)WORD(setting.rate, setting.depth, setting.wave, setting.target);
+    page->par[index] = (short)(WORD(setting.rate, setting.depth, setting.wave, setting.target) |
+                              (setting.sync ? SYNC_BIT : 0u));
     return 1;
 }
 
 #define FLUX_RED OPUS_RGB(0xff423f)
 #define FLUX_GREY OPUS_RGB(0xb7b7b7)
+#define FLUX_GREEN OPUS_RGB(0x00ed95)
+#define FLUX_GREEN_DIM OPUS_RGB(0x005f3c)
+enum { RATE_MS_LABEL = 25, RATE_SYNC_LABEL = 26, RATE_DIM_OFFSET = 2 };
 
 static void logo(void)
 {
@@ -445,10 +507,12 @@ static void flux_label(void *raster, int slot, int x, int y, int size, int colou
     }
 
     /* Separate text objects for active and inactive row colours. */
-    static struct native_text texts[25];
+    static struct native_text texts[29];
     int index = slot;
     if ((slot == 3 || slot == 4 || slot == 6 || slot == 7) && colour == FLUX_RED)
         index = 19 + (slot >= 6 ? 2 : 0) + (slot == 4 || slot == 7);
+    if ((slot == RATE_MS_LABEL || slot == RATE_SYNC_LABEL) && colour == FLUX_GREEN_DIM)
+        index += RATE_DIM_OFFSET;
     struct native_text *text = &texts[index];
     if (!text->ready) {
         paint(text->rgba, (unsigned)colour);
@@ -477,9 +541,9 @@ static void draw(void *screen)
 {
     static const char *const notes[] = {"c","c#","d","d#","e","f","f#","g","g#","a","a#","b"};
     static const char *const waves[] = {"sine", "tri", "ramp+", "ramp-", "square"};
-    static const char *const headers[] = {"wave", "rate ms", "depth", "target"};
+    static const char *const headers[] = {"wave", "rate", "depth", "target"};
     static const int colours[] = {
-        OPUS_RGB(0x698eff), OPUS_RGB(0x00ed95), OPUS_RGB(0xcdcdff), FLUX_RED
+        OPUS_RGB(0x698eff), FLUX_GREEN, OPUS_RGB(0xcdcdff), FLUX_RED
     };
     struct opus_page page;
     int own_page = opus_page_now(&page) &&
@@ -556,14 +620,19 @@ static void draw(void *screen)
 
     struct setting setting = read_setting(page.par, (unsigned)pad * LFO_COUNT + active);
     char rate[12], depth[12];
-    fw_snprintf(rate, sizeof rate, "%d", (int)periods[setting.rate]);
+    if (!setting.sync)
+        fw_snprintf(rate, sizeof rate, "%d", (int)periods[setting.rate]);
     fw_snprintf(depth, sizeof depth, "%d%%", (int)((setting.depth * 100 + 15) / 31));
-    const char *values[] = {waves[setting.wave], rate, depth, target_names[setting.target]};
+    const char *values[] = {waves[setting.wave], setting.sync ? division_names[setting.rate] : rate,
+                            depth, target_names[setting.target]};
     for (int i = 0; i < 4; ++i) {
-        flux_label(raster, 9 + i, 8 + i * 78, 93, 11, colours[i], 0, headers[i]);
+        flux_label(raster, 9 + i, 8 + i * 78, 93, 11,
+                   colours[i], 0, headers[i]);
         flux_label(raster, 13 + i, 8 + i * 78, 107, 18, colours[i], 0, values[i]);
     }
     flux_label(raster, 17, 8, 128, 9, OPUS_RGB(0x9baee0), 0, "a/b");
+    flux_label(raster, RATE_MS_LABEL, 86, 128, 9, setting.sync ? FLUX_GREEN_DIM : FLUX_GREEN, 0, "ms");
+    flux_label(raster, RATE_SYNC_LABEL, 113, 128, 9, setting.sync ? FLUX_GREEN : FLUX_GREEN_DIM, 0, "sync");
 }
 
 static void page_draw(void) { draw(0); }
@@ -594,7 +663,8 @@ static const struct opus_lfo_type type = {
 int opl_init(struct opl_self *self)
 {
     plugin = self;
-    opus_art_text(self, "panel.svg", flux_panel_svg, sizeof flux_panel_svg - 1);
+    if (opus_art_text(self, "panel.svg", flux_panel_svg, sizeof flux_panel_svg - 1) < 0)
+        return -1;
     if (!opus_lfo_register(self, &type))
         return -1;
     opus_on_block_end(self, advance_clock);

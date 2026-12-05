@@ -140,7 +140,7 @@ void process(struct comp_state *state, short *left, short *right, const short *p
     /* About 5 ms of averaging at 44.1 kHz. */
     state->detector_power = (state->detector_power * 3 + block_power) >> 2;
     unsigned amplitude = rms_amplitude(state->detector_power) << 3;
-    if (!stereo && sidechain_enabled && hits_selected)
+    if (!stereo && sidechain_enabled && hits_selected && opus_instrument_now() == OPUS_FX_DRUM)
         amplitude = hits_link->kick_peak();
     const int target = reduction_at(level_loss((int)amplitude), &p) << 10;
     int reduction = state->reduction;

@@ -25,12 +25,63 @@
 #include "opus_plugin.h"
 #include "pitch.h"
 #include "op1fw.h"
+#include "sample_panel.h"
 #include "panel.h"
 #include "fighters.h"
 #include "tables.h"
 #include "envelope.h"
 #include "mod_link.h"
 #include "grip_link.h"
+#include "../../shared/hits_stems.h"
+
+#define LEARN_ACTIVE (1u << 31)
+#define LEARN_FLAGS (LEARN_ACTIVE | HITS_STEM_DYNAMIC)
+/* Six 5-bit pads, with the two upper bits used for mode and reset detection. */
+static volatile unsigned learned_pads = HITS_STEM_EMPTY;
+
+static void hits_learn_enable(int enabled)
+{
+#ifdef __bfin__
+    unsigned irq;
+    __asm__ volatile("cli %0;" : "=d"(irq) : : "memory");
+#endif
+    unsigned map = learned_pads;
+    if (enabled && !(map & LEARN_ACTIVE))
+        learned_pads = ((map ^ HITS_STEM_DYNAMIC) & HITS_STEM_DYNAMIC) |
+                       LEARN_ACTIVE | HITS_STEM_EMPTY;
+    if (!enabled)
+        learned_pads = map & ~LEARN_ACTIVE;
+#ifdef __bfin__
+    __asm__ volatile("sti %0;" : : "d"(irq) : "memory");
+#endif
+}
+
+static void learn_pad(unsigned pad)
+{
+    if (pad >= 24 || !(learned_pads & LEARN_ACTIVE)) return;
+#ifdef __bfin__
+    unsigned irq;
+    __asm__ volatile("cli %0;" : "=d"(irq) : : "memory");
+#endif
+    unsigned map = learned_pads;
+    if (map & LEARN_ACTIVE) {
+        for (unsigned lane = 0; lane < HITS_STEMS; ++lane) {
+            unsigned assigned = hits_stem_pad(map, lane);
+            if (assigned == pad) break;
+            if (assigned == HITS_STEM_NO_PAD) {
+                unsigned shift = lane * HITS_STEM_PAD_BITS;
+                learned_pads = (map & ~(HITS_STEM_NO_PAD << shift)) | (pad << shift);
+                break;
+            }
+        }
+    }
+#ifdef __bfin__
+    __asm__ volatile("sti %0;" : : "d"(irq) : "memory");
+#endif
+}
+
+static struct opl_self *plugin;
+#include "sample_files.h"
 
 enum model {
     KICK, SNARE, CYMBAL, BELL, DRUM, PLUCK, NOISE, TWIN, CLOCKED, CLOUD,
@@ -42,6 +93,21 @@ static const char *const model_names[] = {
     "toy", "ring"
 };
 
+enum { SAMPLE_MODEL_END = MODEL_COUNT + SAMPLE_SLOTS };
+enum { S_PITCH, S_QUALITY, S_ATTACK, S_LENGTH, S_MODEL, S_DRIVE, S_LEVEL, S_CUTS };
+enum { SAMPLE_CHOKE = 128 }; /* Same time as the synth’s 32 ticks at 11.025 kHz. */
+struct sample_voice {
+    unsigned pad, active, pos, end, age, clock, attack, attack_step;
+    unsigned decay_start, decay_recip, choke_left;
+    int velocity, held, hp, lp;
+};
+static void sample_note(struct sample_voice *v, unsigned slot, int key, int velocity);
+static void sample_render(struct sample_voice *v, unsigned slot, short *out,
+                          const short *par, const unsigned *pitch);
+static void sample_defaults(volatile short *par);
+static void sample_turn(struct opus_page *pg, int shifted, int encoder, int detents);
+static void draw_sample_controls(const short *par, int slot, void *raster);
+
 static int model_value(int model)
 {
     // Retain the original three preset encodings.
@@ -50,7 +116,8 @@ static int model_value(int model)
 
 static int model_index(int value)
 {
-    return value > 0 && value <= MODEL_COUNT - 3 ? value + 2 : value * 3 >> 15;
+    if (value <= 0) return KICK;
+    return value <= SAMPLE_MODEL_END - 3 ? value + 2 : value * 3 >> 15;
 }
 struct filter { int low, band, f, damp; };
 struct voice {
@@ -58,7 +125,10 @@ struct voice {
     unsigned phase[6], clock, random, seed, age, end, choke_left, envelope, fall;
     int pulse[4], low, model, velocity, choked, pad;
     int hp_state[2], lp_state[2];
-    short string[256];
+    union {
+        short string[256];
+        struct sample_voice sample;
+    };
     unsigned string_index, string_fill;
 };
 
@@ -89,7 +159,6 @@ static const short kit[24][8] = {
     {8704, 26000, 23000, 4300, 13, 0, 24576, 0},
     {3584, 13500, 14500, 9500, 14, 0, 24576, 0},
 };
-static struct opl_self *plugin;
 #include "encoder_speed.h"
 static struct encoder_speed hits_speed;
 static void hits_expire(void) { hits_speed.burst = 0; }
@@ -127,6 +196,7 @@ static inline int svf(struct filter *f, int input, int cutoff, int damp, int hig
 static void init(void *state, int index)
 {
     struct voice *v = state;
+    v->model = KICK;
     v->end = v->age = 0;
     v->seed = 0x0f3211a9u + (unsigned)index * 46783u;
 }
@@ -134,8 +204,13 @@ static void init(void *state, int index)
 static void note_key(void *state, const short *par, int key, int velocity)
 {
     struct voice *v = state;
+    if (velocity > 0) learn_pad((unsigned)key);
     v->pad = key;
     v->model = model_index(par[4]);
+    if (v->model >= MODEL_COUNT) {
+        sample_note(&v->sample, (unsigned)(v->model - MODEL_COUNT), key, velocity);
+        return;
+    }
     v->string_fill = v->string_index = 0;
     v->velocity = velocity;
     v->age = 0;
@@ -162,14 +237,20 @@ static void note_key(void *state, const short *par, int key, int velocity)
 static int group(const short *par, int key)
 {
     (void)key;
-    return par[5] >> 11;
+    return (unsigned short)par[5] >> 11 & 15;
 }
 
-static void choke(void *state) { ((struct voice *)state)->choked = 1; }
+static void choke(void *state)
+{
+    struct voice *v = state;
+    if (v->model < MODEL_COUNT) v->choked = 1;
+    else if (v->sample.active && !v->sample.choke_left) v->sample.choke_left = SAMPLE_CHOKE;
+}
 
 static int finished(void *state)
 {
     const struct voice *v = state;
+    if (v->model >= MODEL_COUNT) return !v->sample.active;
     return v->age >= v->end || !v->choke_left;
 }
 
@@ -234,6 +315,11 @@ static inline int cymbal(struct voice *v, const unsigned *step, unsigned clock_s
 static volatile unsigned decimate_global, global_depth;
 static const char *const decimate_labels[] = {"dec off", "dec 12 bit", "dec 8 bit", "dec 4 bit"};
 
+static unsigned pad_decimate_depth(short word)
+{
+    return ((unsigned short)word >> 13) & 3u;
+}
+
 static inline int quantize(int sample, int step)
 {
     // Signed rounding with ties away from zero. The lower rail is already a code.
@@ -247,6 +333,14 @@ static inline int quantize(int sample, int step)
 static unsigned filter_position(short word, int high_pass)
 {
     return ((unsigned short)word >> (high_pass ? 0 : 6)) & 63;
+}
+
+static void turn_filter(volatile short *word, int high_pass, int detents)
+{
+    int shift = high_pass ? 0 : 6;
+    int position = clamp((int)filter_position(*word, high_pass) +
+                         (high_pass ? detents : -detents), 0, 63);
+    *word = (short)((*word & ~(63 << shift)) | (position << shift));
 }
 
 static int filter_index(unsigned position, int high_pass)
@@ -378,13 +472,120 @@ int hits_is_selected(void)
         return 0;
     const void *mark = fw_json_get(meta, "mark");
     const int type = fw_json_type(mark);
-    return hits_engine_mark > 0 && (type == 1 || type == 2)
-        && fw_json_as_int(mark) == hits_engine_mark;
+    if (type != 1 && type != 2)
+        return 0;
+    return hits_engine_mark > 0 && fw_json_as_int(mark) == hits_engine_mark;
 }
 
 static int mod_delta(const struct hits_mod_delta *mod, enum hits_mod_target target)
 {
     return mod ? mod->value[target] : 0;
+}
+
+enum { STEM_TICKS = 16, STEM_FRAMES_PER_TICK = 4 };
+_Static_assert(STEM_TICKS * STEM_FRAMES_PER_TICK == HITS_STEM_FRAMES,
+               "HITS stem rate must match the OP-1 block");
+static int stem_ticks[HITS_STEMS][STEM_TICKS];
+static int sampler_stem[HITS_STEMS][HITS_STEM_FRAMES];
+static unsigned sampler_stem_written;
+static unsigned stem_mask, stem_pads, stem_written, stem_learn_flags;
+static int stem_renewed;
+
+/* Called by SYNC after voice rendering, before block end. A new lane
+ * assignment takes effect on the next block. Drop a block from an old pad. */
+static void hits_stem_block(unsigned mask, unsigned pads, short *out)
+{
+    unsigned learn_flags = pads == HITS_STEM_DYNAMIC ? learned_pads & LEARN_FLAGS : 0;
+    unsigned written = stem_written | sampler_stem_written;
+    if ((pads == HITS_STEM_DYNAMIC || stem_pads == HITS_STEM_DYNAMIC) &&
+        (pads != stem_pads || !(learn_flags & LEARN_ACTIVE) || learn_flags != stem_learn_flags))
+        written = 0;
+    for (unsigned lane = 0; lane < HITS_STEMS; ++lane) {
+        unsigned bit = 1u << lane;
+        if (!(mask & bit) || !out) continue;
+        short *dst = out + lane * HITS_STEM_FRAMES;
+        int valid = (written & bit) &&
+            (pads == stem_pads || hits_stem_pad(pads, lane) == hits_stem_pad(stem_pads, lane));
+        if (valid && (sampler_stem_written & bit)) {
+            for (unsigned frame = 0; frame < HITS_STEM_FRAMES; ++frame) {
+                int sample = sampler_stem[lane][frame];
+                if (stem_written & bit)
+                    sample += stem_ticks[lane][frame / STEM_FRAMES_PER_TICK];
+                *dst++ = (short)clamp(sample, -32768, 32767);
+            }
+        } else {
+            for (unsigned tick = 0; tick < STEM_TICKS; ++tick) {
+                short sample = valid ? (short)clamp(stem_ticks[lane][tick], -32768, 32767) : 0;
+                for (unsigned frame = 0; frame < STEM_FRAMES_PER_TICK; ++frame)
+                    *dst++ = sample;
+            }
+        }
+    }
+    stem_mask = mask & HITS_STEM_MASK;
+    stem_pads = pads;
+    stem_learn_flags = learn_flags;
+    stem_written = sampler_stem_written = 0;
+    stem_renewed = 1;
+}
+
+static const volatile struct hits_stems_v2 hits_stems __attribute__((used)) = {
+    HITS_STEMS_TAG, hits_is_selected, hits_stem_block
+};
+static const volatile struct hits_learn_v1 hits_learn __attribute__((used)) = {
+    HITS_LEARN_TAG, hits_learn_enable
+};
+
+/* The voice renderer holds each DSP tick for eight samples at 88.2 kHz.
+ * At 44.1 kHz that same tick spans four samples. Mix the ticks only once. */
+static inline void capture_stem_at_rate(unsigned pad, const short *out, unsigned samples, int sampler)
+{
+    if (!stem_mask || pad >= 24 || !samples) return;
+#ifdef __bfin__
+    if (!(*(const volatile unsigned *)0xffe02108u & (1u << 11))) return;
+#endif
+    unsigned pads = stem_pads;
+    if (pads == HITS_STEM_DYNAMIC) {
+        pads = learned_pads;
+        if (!(pads & LEARN_ACTIVE) || (pads & LEARN_FLAGS) != stem_learn_flags) return;
+    }
+    for (unsigned lane = 0; lane < HITS_STEMS; ++lane) {
+        unsigned bit = 1u << lane;
+        if (!(stem_mask & bit) || hits_stem_pad(pads, lane) != pad) continue;
+        if (sampler) {
+            int *dst = sampler_stem[lane];
+            if (!(sampler_stem_written & bit)) {
+                for (unsigned frame = 0; frame < HITS_STEM_FRAMES; ++frame)
+                    dst[frame] = 0;
+                sampler_stem_written |= bit;
+            }
+            for (unsigned i = 0; i < samples; i += 2)
+                dst[i >> 1] += out[i];
+        } else {
+            int *dst = stem_ticks[lane];
+            if (!(stem_written & bit)) {
+                for (unsigned tick = 0; tick < STEM_TICKS; ++tick)
+                    dst[tick] = 0;
+                stem_written |= bit;
+            }
+            for (unsigned i = 0; i < samples; i += 8)
+                dst[i >> 3] += out[i];
+        }
+    }
+}
+
+static void capture_stem(unsigned pad, const short *out, unsigned samples)
+{
+    capture_stem_at_rate(pad, out, samples, 0);
+}
+
+static void finish_audio_block(void)
+{
+    if (!stem_renewed) {
+        stem_mask = 0;
+        stem_written = sampler_stem_written = 0;
+    }
+    stem_renewed = 0;
+    finish_kick_block();
 }
 
 static void render(void *state, short *out, const short *par, const unsigned *pitch)
@@ -393,6 +594,10 @@ static void render(void *state, short *out, const short *par, const unsigned *pi
     if (finished(v)) {
         for (int i = 0; i < 128; ++i)
             out[i] = 0;
+        return;
+    }
+    if (v->model >= MODEL_COUNT) {
+        sample_render(&v->sample, (unsigned)(v->model - MODEL_COUNT), out, par, pitch);
         return;
     }
     const struct hits_mod_delta *mod = mod_for_pad(v->pad);
@@ -422,7 +627,7 @@ static void render(void *state, short *out, const short *par, const unsigned *pi
         attack = (unsigned)par[5] & 2047;
     attack >>= 3;
     unsigned attack_step = attack ? 65536 / attack : 0;
-    int depth_step = decimate_global ? 1 : 1 << ((par[7] >> 13) * 4);
+    int depth_step = decimate_global ? 1 : 1 << (pad_decimate_depth(par[7]) * 4);
     unsigned remaining = v->end - v->age;
     unsigned ticks = remaining < 16 ? remaining : 16;
     int choked = v->choked;
@@ -556,6 +761,7 @@ static void render(void *state, short *out, const short *par, const unsigned *pi
         break;
     }
     }
+    capture_stem((unsigned)v->pad, out, (unsigned)i);
     for (; i < 128; ++i)
         out[i] = 0;
 }
@@ -683,7 +889,8 @@ static int retarget_edit_page(struct opus_page *page)
 static int page_key(struct opus_page *pg, int key, int pressed)
 {
     if (key == HITS_FLUKE_CONNECT_KEY)
-        return !pressed && pg->module == &engine && hits_connect_fluke(pg->inst);
+        return !pressed && pg->module == &engine &&
+               hits_connect_fluke(pg->inst);
     if (key == 0x0c && pg->kind == OPUS_PAGE_DRUM && pg->t == 1 &&
         !opus_fn_held())
         return fluke_link ? fluke_link->cut(pressed) : 0;
@@ -699,16 +906,23 @@ static int page_key(struct opus_page *pg, int key, int pressed)
         volatile short *par = pg->par;
         if (key == 0x3b) {
             hits_expire();
-            int model = model_index(par[4]) + 1;
-            par[4] = (short)model_value(model == MODEL_COUNT ? 0 : model);
+            int previous = model_index(par[4]);
+            int model = previous + 1;
+            while (model >= MODEL_COUNT && model < SAMPLE_MODEL_END &&
+                   !sample_sources[model - MODEL_COUNT].frames)
+                ++model;
+            if (model == SAMPLE_MODEL_END) model = KICK;
+            if (previous < MODEL_COUNT && model >= MODEL_COUNT) sample_defaults(par);
+            par[4] = (short)model_value(model);
         } else if (key == 0x3c) {
-            par[5] = (short)((par[5] & 2047) | ((((par[5] >> 11) + 1) & 15) * 2048));
-        } else {
+            par[5] = (short)((par[5] & 2047) | (((((unsigned short)par[5] >> 11) + 1) & 15) * 2048));
+        } else if (model_index(par[4]) < MODEL_COUNT) {
             if (decimate_global) {
                 global_depth = (global_depth + 1) & 3;
                 opus_set_setting(plugin, "decimate_depth", (int)global_depth);
             } else {
-                par[7] = (short)((par[7] & 8191) | ((((par[7] >> 13) + 1) & 3) << 13));
+                unsigned depth = (pad_decimate_depth(par[7]) + 1) & 3u;
+                par[7] = (short)((par[7] & 8191) | (depth << 13));
             }
         }
     }
@@ -725,6 +939,10 @@ static int page_turn(struct opus_page *pg, int encoder, int detents)
     encoder &= 3;
     if (!detents || !retarget_edit_page(pg))
         return 1;
+    if (model_index(pg->par[4]) >= MODEL_COUNT) {
+        sample_turn(pg, shifted, encoder, detents);
+        return 1;
+    }
     int tag = encoder + 4 * shifted + 8 * pg->key + 192 * pg->slot;
     detents = clamp(encoder_speed_turn(&hits_speed, plugin, hits_expire, pg->par, tag, detents), -64, 64);
     volatile short *par = pg->par;
@@ -751,11 +969,7 @@ static int page_turn(struct opus_page *pg, int encoder, int detents)
         int param = encoder == 0 ? 2 : HITS_PAD_LEVEL;
         par[param] = (short)clamp(par[param] + detents * 512, 0, 32767);
     } else {
-        int high_pass = encoder == 2;
-        int shift = high_pass ? 0 : 6;
-        int delta = high_pass ? detents : -detents;
-        int position = clamp((int)filter_position(par[7], high_pass) + delta, 0, 63);
-        par[7] = (short)((par[7] & ~(63 << shift)) | (position << shift));
+        turn_filter(&par[7], encoder == 2, detents);
     }
     return 1;
 }
@@ -849,6 +1063,27 @@ static void show_fluke_keys(unsigned keys, int edited)
     }
 }
 
+static void *fighter_opponent, *sample_opponent;
+static unsigned char *robot_fill[4];
+static int shown_sample;
+
+static void select_sample_opponent(int slot)
+{
+    if (shown_sample == slot) return;
+    shown_sample = slot;
+    show_key(fighter_opponent, slot < 0);
+    show_key(sample_opponent, slot >= 0);
+    if (slot < 0) return;
+    static const unsigned rgb[] = {0x70e2ff, 0xf2bc59, 0xa2f2a0, 0xd79cff, 0xff7270, 0x88aaff};
+    for (unsigned i = 0; i < sizeof robot_fill / sizeof robot_fill[0]; ++i) {
+        unsigned char *fill = robot_fill[i];
+        if (!fill) continue;
+        fill[0] = (unsigned char)(rgb[slot] >> 16);
+        fill[1] = (unsigned char)(rgb[slot] >> 8);
+        fill[2] = (unsigned char)rgb[slot];
+    }
+}
+
 static void screen_init(void *screen)
 {
     static const unsigned char colors[][4] = {
@@ -858,6 +1093,13 @@ static void screen_init(void *screen)
     for (unsigned i = 0; i < sizeof sprite_nodes / sizeof sprite_nodes[0]; ++i)
         sprite_fill[i] = screen ? fw_screen_fill(screen, sprite_nodes[i].id) : 0;
     void *document = screen ? *(void **)screen : 0;
+    fighter_opponent = document ? fw_svg_node_find(document, "fighteropponent", 0) : 0;
+    sample_opponent = document ? fw_svg_node_find(document, "sampleopponent", 0) : 0;
+    static const char *const accents[] = {"robotaccent", "roboteye", "robotled", "robotantenna"};
+    for (unsigned i = 0; i < sizeof robot_fill / sizeof robot_fill[0]; ++i)
+        robot_fill[i] = screen ? fw_screen_fill(screen, accents[i]) : 0;
+    shown_sample = -2;
+    select_sample_opponent(-1);
     fluke_keyboard = document ? fw_svg_node_find(document, "flukekeys", 0) : 0;
     fluke_keyboard_visible = -1;
     shown_fluke_keys = 0;
@@ -875,7 +1117,8 @@ static void screen_init(void *screen)
     select_fighter(KICK);
     static const unsigned char cream[] = {255, 240, 207, 255};
     fw_text_new(panel_text[11].object, 311 * 1024, 9, 12, colors[3], 2);
-    fw_text_new(panel_text[0].object, 8 * 1024, 69, 8, colors[2], 0);
+    fw_text_new(panel_text[0].object, 8 * 1024,
+                69, 8, colors[2], 0);
     fw_text_new(panel_text[1].object, 311 * 1024, 9, 12, cream, 2);
     fw_text_new(panel_text[2].object, 8 * 1024, 34, 16, colors[0], 0);
     for (int i = 0; i < 4; ++i) {
@@ -911,11 +1154,15 @@ static void draw_controls(const short *par, int key, int note, int editing, void
     if (!raster) opus_page_fill(0, 0, 319, 146, OPUS_RGB(0x0c0913));
     if (!raster)
         opus_page_text(plugin, 14, 8, 7, 14, OPUS_RGB(0xffc446), "hits");
-    unsigned depth = decimate_global ? global_depth : (unsigned)par[7] >> 13;
-    label(raster, 0, 8, 69, 8, OPUS_COLOR_E3, decimate_labels[depth]);
     if (note >= 0) format_note(value, sizeof value, note, editing);
     else fw_snprintf(value, sizeof value, "play a pad");
     label(raster, editing ? 11 : 1, 311, 9, 12, editing ? OPUS_COLOR_E4 : OPUS_COLOR_E3, value);
+    if (key >= 0 && model >= MODEL_COUNT) {
+        draw_sample_controls(par, model - MODEL_COUNT, raster);
+        return;
+    }
+    unsigned depth = decimate_global ? global_depth : pad_decimate_depth(par[7]);
+    label(raster, 0, 8, 69, 8, OPUS_COLOR_E3, decimate_labels[depth]);
     label(raster, 2, 8, 34, 16, OPUS_COLOR_E1, key >= 0 ? model_names[model] : "select pad");
     if (key >= 0)
         fw_snprintf(value, sizeof value, "choke %02d", par[5] >> 11);
@@ -994,7 +1241,8 @@ static void screen_draw(void *screen, int dt)
             key = current;
     }
     int model = key >= 0 ? model_index(par[4]) : KICK;
-    select_fighter(model);
+    select_fighter(model < MODEL_COUNT ? model : KICK);
+    select_sample_opponent(model < MODEL_COUNT ? -1 : model - MODEL_COUNT);
     int lanes_visible = active && (keys & (1u << 29));
     int visible = active && (lanes_visible || flux_active(opus_sound_slot(OPUS_FX_DRUM)));
     if (visible != fluke_keyboard_visible) {
@@ -1042,6 +1290,8 @@ static const struct opus_engine engine = {
     .choke = choke,
 };
 
+#include "sampler.h"
+
 int opl_init(struct opl_self *self)
 {
     plugin = self;
@@ -1049,11 +1299,12 @@ int opl_init(struct opl_self *self)
     hits_engine_mark = opus_engine_add(self, &engine);
     if (hits_engine_mark < 0)
         return -1;
+    register_samplers(self);
     set_decimate("decimate_scope", opus_setting(self, "decimate_scope"));
     set_decimate("decimate_depth", opus_setting(self, "decimate_depth"));
     opus_on_setting(self, set_decimate);
     opus_on_post_fx(self, drum_bus);
-    opus_on_block_end(self, finish_kick_block);
+    opus_on_block_end(self, finish_audio_block);
     opus_on_key(self, hits_keyboard);
     opus_on_main_pass(self, connect_visible_grip);
     return 0;

@@ -1,0 +1,7 @@
+{
+  "repository": "https://github.com/LizardMan245/opus",
+  "tag": "v2.0-beta.5.1",
+  "commit": "281b8bd4c651c672ce72d4d7a1fbfd37998c7153",
+  "subdirectory": "plugin-kit",
+  "core_for_opus_on_input": "2.69"
+}

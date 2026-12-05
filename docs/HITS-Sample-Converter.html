@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HITS Sample Converter</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #110f16;
+  --panel: #1c1824;
+  --edge: #3a3347;
+  --muted: #beb5cb;
+  --gold: #ffc461;
+  --blue: #a4b7ff;
+  --ink: #faf4ff;
+  --mono: "SF Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+main { width: min(940px, 100% - 32px); margin: clamp(24px, 6vw, 72px) auto; }
+header { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+h1 { margin: 2px 0 0; font-size: clamp(32px, 6vw, 57px); letter-spacing: -.055em; line-height: 1.03; }
+.brand { color: var(--gold); font: 800 17px var(--mono); letter-spacing: .13em; }
+.spec { color: var(--blue); font: 13px var(--mono); padding: 10px 0; }
+header p { color: var(--muted); margin: 13px 0 26px; }
+code { font-family: var(--mono); color: var(--gold); overflow-wrap: anywhere; }
+button, .drop { border-radius: 0; font: inherit; }
+button { cursor: pointer; border: 1px solid var(--edge); padding: 8px 11px; color: var(--ink); background: #262031; }
+button:hover:not(:disabled) { border-color: var(--blue); }
+button:disabled { opacity: .43; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+.drop { display: block; width: 100%; padding: 29px 12px; text-align: center; border: 1px dashed #7d6b96; background: var(--panel); }
+.drop strong { display: block; color: var(--ink); font-size: 19px; }
+.drop span { color: var(--muted); font-size: 14px; }
+.drop.over, .row.over { background: #31294a; outline: 2px solid var(--blue); outline-offset: -2px; }
+.bar { margin-top: 21px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+#count { font: 600 14px var(--mono); color: var(--blue); }
+#export { color: #221603; background: var(--gold); border-color: var(--gold); font-weight: 750; }
+#status { min-height: 1.5em; margin: 9px 0; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+#status.warning { color: #ffc18d; }
+#slots { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--edge); }
+.row { display: grid; grid-template-columns: 2.4em minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 11px 9px; border-bottom: 1px solid var(--edge); min-height: 68px; }
+.row:nth-child(odd) { background-color: #181420; }
+.num { font: 700 16px var(--mono); color: var(--gold); align-self: start; padding-top: 10px; }
+.fields { min-width: 0; }
+.fields input { max-width: 100%; width: 15ch; font: 700 16px var(--mono); color: var(--ink); border: 0; border-bottom: 1px solid #6b5c7d; background: transparent; padding: 2px 0; }
+.meta { display: block; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.actions button { font-size: 13px; padding: 6px 8px; }
+.empty { color: var(--muted); }
+footer { margin-top: 18px; color: var(--muted); font-size: 14px; }
+@media (max-width: 600px) {
+  .row { grid-template-columns: 2.1em minmax(0,1fr); gap: 5px 9px; }
+  .actions { grid-column: 2; justify-content: flex-start; }
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div>
+    <div class="brand">HITS</div>
+    <h1>Sample Converter</h1>
+    <p>Prepare up to six samples for your OP-1.</p>
+  </div>
+  <div class="spec">PCM WAV · 16 BIT · 44.1 kHz · MONO</div>
+</header>
+<input hidden id="files" type="file" accept="audio/*,.wav,.aif,.aiff,.flac,.mp3,.m4a,.ogg,.opus" multiple>
+<button id="drop" type="button" class="drop">
+  <strong>Drop samples here</strong>
+  <span>or choose files. Your audio stays in this browser.</span>
+</button>
+<div class="bar">
+  <span id="count"></span>
+  <button id="export" type="button">Download all as ZIP</button>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<ol id="slots" aria-label="HITS sample slots"></ol>
+<footer>Copy the WAV files to <code>mods/HITS</code> and restart your OP-1. Keep the same slot number and name when replacing a sample in a saved kit.</footer>
+</main>
+<script>
+"use strict";
+const RATE = 44100;
+const MAX_FRAMES = RATE * 2;
+const SLOT_COUNT = 6;
+const encode = new TextEncoder();
+const slots = Array(SLOT_COUNT).fill(null);
+const $ = id => document.getElementById(id);
+const picker = $("files");
+const player = new Audio();
+let playing = null;
+let pickSlot = null;
+let busy = false;
+
+function cleanName(value) {
+  const clean = value.replace(/[äöüÄÖÜß]/g, c => ({
+    ä:"ae", ö:"oe", ü:"ue", Ä:"Ae", Ö:"Oe", Ü:"Ue", ß:"ss"
+  })[c]).normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-zA-Z0-9 _-]+/g, " ").trim().replace(/ +/g, " ")
+    .slice(0, 15).trim();
+  return clean && clean.toLowerCase() !== "hits" ? clean : "Sample";
+}
+
+function uniqueName(value, index) {
+  const name = cleanName(value);
+  const taken = new Set(slots.flatMap((slot, i) => slot && i !== index ? [slot.name.toLowerCase()] : []));
+  let candidate = name;
+  for (let n = 2; taken.has(candidate.toLowerCase()); n++) {
+    const suffix = "_" + n;
+    candidate = name.slice(0, 15 - suffix.length).trimEnd() + suffix;
+  }
+  return candidate;
+}
+
+function sourceName(filename) {
+  const base = filename.replace(/\.[^.]+$/, "");
+  const prefix = /^0([1-6])_/.exec(base);
+  return { name: prefix ? base.slice(3) : base, preferred: prefix ? Number(prefix[1]) - 1 : null };
+}
+
+function outputName(index) {
+  return `${String(index + 1).padStart(2, "0")}_${slots[index].name}.wav`;
+}
+
+function tag(view, offset, text) {
+  for (let i = 0; i < text.length; i++) view.setUint8(offset + i, text.charCodeAt(i));
+}
+
+function pcmWave(buffer) {
+  const frames = Math.min(buffer.length, MAX_FRAMES);
+  const channels = Array.from({length: buffer.numberOfChannels}, (_, i) => buffer.getChannelData(i));
+  const wav = new Uint8Array(44 + frames * 2);
+  const v = new DataView(wav.buffer);
+  tag(v, 0, "RIFF"); v.setUint32(4, wav.length - 8, true); tag(v, 8, "WAVE");
+  tag(v, 12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true); v.setUint32(24, RATE, true); v.setUint32(28, RATE * 2, true);
+  v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  tag(v, 36, "data"); v.setUint32(40, frames * 2, true);
+  for (let i = 0; i < frames; i++) {
+    let sum = 0;
+    for (const channel of channels) sum += channel[i];
+    const sample = Math.max(-1, Math.min(1, sum / channels.length));
+    v.setInt16(44 + i * 2, Math.round(sample * (sample < 0 ? 32768 : 32767)), true);
+  }
+  return wav;
+}
+
+async function convert(file) {
+  const Context = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  if (!Context) throw new Error("This browser does not support audio conversion.");
+  // decodeAudioData resamples to this context's rate before PCM encoding.
+  let buffer;
+  try {
+    buffer = await new Context(1, 1, RATE).decodeAudioData(await file.arrayBuffer());
+  } catch {
+    throw new Error("This browser could not decode the audio file.");
+  }
+  if (!buffer.length) throw new Error("This file contains no audio.");
+  return {
+    wav: pcmWave(buffer), seconds: Math.min(buffer.length, MAX_FRAMES) / RATE,
+    clipped: buffer.length > MAX_FRAMES, file: file.name
+  };
+}
+
+function importPlan(files, target, occupied) {
+  if (target !== null) return { jobs: [[files[0], target]], ignored: files.length - 1 };
+  const reserved = [...occupied];
+  const pending = files.map(file => {
+    const index = sourceName(file.name).preferred;
+    if (index === null || reserved[index]) return {file, index: -1};
+    reserved[index] = true;
+    return {file, index};
+  });
+  const jobs = [];
+  for (const job of pending) {
+    const index = job.index < 0 ? reserved.indexOf(false) : job.index;
+    if (index < 0) continue;
+    reserved[index] = true;
+    jobs.push([job.file, index]);
+  }
+  return { jobs, ignored: files.length - jobs.length };
+}
+
+function status(message, warning = false) {
+  $("status").textContent = message;
+  $("status").classList.toggle("warning", warning);
+}
+
+function stopPreview() {
+  player.pause();
+  player.removeAttribute("src");
+  if (playing) URL.revokeObjectURL(playing.url);
+  playing = null;
+}
+
+function playPreview(index, button) {
+  const prior = playing;
+  stopPreview();
+  if (prior) prior.button.textContent = "Play";
+  if (prior?.index === index) return;
+  const url = URL.createObjectURL(new Blob([slots[index].wav], {type: "audio/wav"}));
+  playing = { index, button, url };
+  player.src = url;
+  button.textContent = "Stop";
+  player.play().catch(() => {
+    if (playing?.url !== url) return;
+    stopPreview();
+    button.textContent = "Play";
+    status("Could not play the preview.", true);
+  });
+}
+
+player.addEventListener("ended", () => {
+  if (playing) playing.button.textContent = "Play";
+  stopPreview();
+});
+
+async function addFiles(list, target = null) {
+  const files = Array.from(list);
+  if (busy || !files.length) return;
+  if (playing) stopPreview();
+  busy = true;
+  render();
+  const {jobs, ignored} = importPlan(files, target, slots.map(Boolean));
+  const issues = [];
+  let converted = 0;
+  let clipped = 0;
+  for (const [file, index] of jobs) {
+    status(`Converting ${file.name} …`);
+    try {
+      const result = await convert(file);
+      result.name = uniqueName(slots[index]?.name || sourceName(file.name).name, index);
+      slots[index] = result;
+      converted++;
+      if (result.clipped) clipped++;
+    } catch (error) {
+      issues.push(`${file.name}: ${error.message}`);
+    }
+  }
+  busy = false;
+  render();
+  const messages = [];
+  if (converted) messages.push(`${converted} ${converted === 1 ? "sample ready" : "samples ready"}.`);
+  if (clipped) messages.push(`${clipped} trimmed to 2 seconds.`);
+  if (ignored) messages.push(target === null ? `${ignored} skipped because all six slots are in use.` :
+    "Only the first file was used for this slot.");
+  status(messages.concat(issues).join(" "), Boolean(clipped || ignored || issues.length));
+}
+
+function download(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+function crc32(bytes) {
+  let crc = -1;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let i = 0; i < 8; i++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+  }
+  return ~crc >>> 0;
+}
+
+// Store WAVs without compression. File sizes and names fit the standard ZIP fields.
+function zipEntries(entries) {
+  const local = [];
+  const directory = [];
+  let offset = 0;
+  let directorySize = 0;
+  for (const {name, bytes} of entries) {
+    const filename = encode.encode(name);
+    const crc = crc32(bytes);
+    const header = new Uint8Array(30 + filename.length);
+    const h = new DataView(header.buffer);
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(12, 33, true);
+    h.setUint32(14, crc, true); h.setUint32(18, bytes.length, true); h.setUint32(22, bytes.length, true);
+    h.setUint16(26, filename.length, true); header.set(filename, 30);
+    const record = new Uint8Array(46 + filename.length);
+    const d = new DataView(record.buffer);
+    d.setUint32(0, 0x02014b50, true); d.setUint16(4, 20, true); d.setUint16(6, 20, true);
+    d.setUint16(14, 33, true); d.setUint32(16, crc, true);
+    d.setUint32(20, bytes.length, true); d.setUint32(24, bytes.length, true);
+    d.setUint16(28, filename.length, true); d.setUint32(42, offset, true); record.set(filename, 46);
+    local.push(header, bytes);
+    directory.push(record);
+    offset += header.length + bytes.length;
+    directorySize += record.length;
+  }
+  const end = new Uint8Array(22);
+  const e = new DataView(end.buffer);
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, entries.length, true); e.setUint16(10, entries.length, true);
+  e.setUint32(12, directorySize, true); e.setUint32(16, offset, true);
+  return new Blob([...local, ...directory, end], {type: "application/zip"});
+}
+
+function choose(index) {
+  if (busy) return;
+  pickSlot = index;
+  picker.multiple = index === null;
+  picker.click();
+}
+
+function button(label, fn) {
+  const element = document.createElement("button");
+  element.type = "button";
+  element.textContent = label;
+  element.disabled = busy;
+  element.addEventListener("click", fn);
+  return element;
+}
+
+function dropTarget(element, target) {
+  element.addEventListener("dragover", event => {
+    if (!Array.from(event.dataTransfer.types).includes("Files")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = busy ? "none" : "copy";
+    if (!busy) element.classList.add("over");
+  });
+  element.addEventListener("dragleave", event => {
+    if (!element.contains(event.relatedTarget)) element.classList.remove("over");
+  });
+  element.addEventListener("drop", event => {
+    event.preventDefault();
+    event.stopPropagation();
+    element.classList.remove("over");
+    addFiles(event.dataTransfer.files, target);
+  });
+}
+
+function render() {
+  const list = $("slots");
+  list.replaceChildren();
+  slots.forEach((slot, i) => {
+    const row = document.createElement("li");
+    row.className = "row";
+    dropTarget(row, i);
+    const num = document.createElement("span");
+    num.className = "num";
+    num.textContent = String(i + 1).padStart(2, "0");
+    const fields = document.createElement("div");
+    fields.className = "fields";
+    const meta = document.createElement("span");
+    meta.className = "meta";
+    const actions = document.createElement("div");
+    actions.className = "actions";
+    if (slot) {
+      const edit = document.createElement("input");
+      edit.setAttribute("aria-label", `Name for slot ${num.textContent}`);
+      edit.value = slot.name;
+      edit.disabled = busy;
+      const update = () => {
+        slot.name = uniqueName(edit.value, i);
+        edit.value = slot.name;
+        meta.textContent = `${outputName(i)} · ${slot.seconds.toLocaleString("en-US", {maximumFractionDigits: 3})} s${slot.clipped ? " · trimmed" : ""}`;
+      };
+      edit.addEventListener("change", update);
+      edit.addEventListener("keydown", event => { if (event.key === "Enter") edit.blur(); });
+      update();
+      fields.append(edit);
+      const listen = button("Play", () => playPreview(i, listen));
+      actions.append(listen,
+        button("WAV", () => download(new Blob([slot.wav], {type:"audio/wav"}), outputName(i))),
+        button("Replace", () => choose(i)),
+        button("Remove", () => {
+          stopPreview();
+          slots[i] = null;
+          render();
+          status(`Slot ${num.textContent} is empty.`);
+        }));
+    } else {
+      meta.textContent = "Empty";
+      meta.classList.add("empty");
+      actions.append(button("Choose file", () => choose(i)));
+    }
+    fields.append(meta);
+    row.append(num, fields, actions);
+    list.append(row);
+  });
+  $("count").textContent = `${slots.filter(Boolean).length} / 6 slots used`;
+  $("export").disabled = busy || !slots.some(Boolean);
+  $("drop").disabled = busy;
+}
+
+picker.addEventListener("change", () => {
+  addFiles(picker.files, pickSlot);
+  picker.value = "";
+});
+$("drop").addEventListener("click", () => choose(null));
+$("export").addEventListener("click", () => {
+  const entries = slots.flatMap((slot, i) => slot ? [{name: outputName(i), bytes: slot.wav}] : []);
+  if (entries.length) download(zipEntries(entries), "HITS-Samples.zip");
+});
+dropTarget($("drop"), null);
+for (const event of ["dragover", "drop"]) {
+  window.addEventListener(event, e => {
+    if (Array.from(e.dataTransfer?.types || []).includes("Files")) e.preventDefault();
+  });
+}
+render();
+</script>
+</body>
+</html>

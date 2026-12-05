@@ -15,8 +15,8 @@
       <p class="eyebrow">OPUS PLUGINS FOR THE ORIGINAL OP-1</p>
       <h1 id="hero-title">FLUKE</h1>
       <p class="hero-subtitle">Generative Sequencer and Drums for OP-1</p>
-      <p class="lede">Play evolving melodies and six-lane drum patterns with FLUKE. Build a kit with HITS, set each pad in motion with FLUX, and shape the dynamics with GRIP.</p>
-      <div class="actions"><a class="button primary" href="downloads/op1-devices.zip" download>Download devices + manual (ZIP) <span aria-hidden="true">↘</span></a><a class="button" href="manuals/FLUKE%20v.2.0.0%20Manual.pdf">Manual (PDF) <span aria-hidden="true">↗</span></a></div>
+      <p class="lede">Play evolving melodies and six-lane drum patterns with FLUKE. Build a kit from synth voices and samples with HITS, set each pad in motion with FLUX, and shape the dynamics with GRIP.</p>
+      <div class="actions"><a class="button primary" href="downloads/op1-devices.zip" download>Download devices, manual + converter (ZIP) <span aria-hidden="true">↘</span></a><a class="button" href="manuals/FLUKE-2.5-Manual-EN.pdf">Manual (PDF) <span aria-hidden="true">↗</span></a><a class="button" href="HITS-Sample-Converter.html">HITS Sample Converter <span aria-hidden="true">↗</span></a></div>
     </div>
     <div class="hero-screens" aria-label="Device screens">
       <a href="#fluke"><img src="screens/fluke.png" alt=""><span>FLUKE</span></a>
@@ -29,9 +29,9 @@
 
   <section class="device" id="fluke" aria-labelledby="fluke-title">
     <div class="device-copy">
-      <p class="eyebrow">GENERATIVE SEQUENCER</p><h2 id="fluke-title">FLUKE 2.0.4</h2>
+      <p class="eyebrow">GENERATIVE SEQUENCER</p><h2 id="fluke-title">FLUKE 2.5.0</h2>
       <p>Load FLUKE in Synth for a fresh melody, or in Drum to build rhythms across up to six note lanes. Play from the OP-1 keyboard and reshape the pattern as it runs.</p>
-      <ul><li>Choose a scale and play root notes from the keyboard. Use Styles and Density to reshape the rhythm, or switch to Pulses for evenly spaced Euclidean patterns.</li><li>In Drums, use ALL to shape the kit together or Edit to give each lane its own length, rate and rhythmic feel. Rotate shifts the pattern, and Cut jumps back to the start in sync.</li><li>Capture a melody or the complete drum pattern with Lift, try a variation, and use Drop to return to it.</li></ul>
+      <ul><li>Choose a scale and play root notes from the keyboard. Use Styles and Density to reshape the rhythm, or switch to Pulses for evenly spaced Euclidean patterns.</li><li>In Drums, use ALL to shape the kit together or Edit to give each lane its own length, rate and rhythmic feel. Rotate shifts the pattern, and Cut jumps back to the start in sync.</li><li>Capture a melody or the complete drum pattern with Lift, try a variation, and use Drop to return to it.</li><li>With <a href="sync.html">SYNC 2.5</a> and Opus core 2.69 or newer, follow Ableton Link Start/Stop and stream the six drum lanes to Live over Link Audio.</li></ul>
     </div>
     <div class="gallery">
       <figure><img src="screens/fluke.png" alt="FLUKE Melody screen with its pattern and root-note keyboard" loading="lazy"><figcaption>MELODY MODE</figcaption></figure>
@@ -41,18 +41,19 @@
 
   <section class="device reverse" id="hits" aria-labelledby="hits-title">
     <div class="device-copy">
-      <p class="eyebrow">DRUM SYNTHESIZER</p><h2 id="hits-title">HITS 1.0.4</h2>
-      <p>Build a kit from synthesized kicks, metallic percussion, plucks and noise. All 24 pads generate their sounds as you play.</p>
-      <ul><li>Choose from 17 models adapted from Braids designs.</li><li>Shape each pad with pitch, timbre, length and model-specific controls.</li><li>Use choke groups to make pads cut each other off, and add grit with Decimate. When FLUKE is active, HITS shows its assigned drum keys and the lane you’re editing.</li></ul>
+      <p class="eyebrow">DRUM SYNTHESIZER &amp; SAMPLER</p><h2 id="hits-title">HITS 1.5.0</h2>
+      <p>Build a 24-pad kit from synthesized kicks, metallic percussion, plucks, noise and up to six user samples.</p>
+      <ul><li>Choose from 17 models adapted from Braids designs.</li><li>Shape each pad with pitch, timbre, length and model-specific controls.</li><li>Share choke groups between synth and sample pads. Shape sample tails with Length and add grit with Drive and Resample. HD preserves more transient detail, while LOW adds coarser aliasing and grain. CLEAN plays without the 8-bit effect.</li></ul>
+      <p><a href="HITS-Sample-Converter.html">Open the HITS Sample Converter</a> to prepare up to six numbered WAVs. Copy them to <code>mods/hits/</code> and restart the OP-1.</p>
     </div>
     <figure><img src="screens/hits.png" alt="HITS drum engine screen with fighter artwork and FLUKE keyboard overlay" loading="lazy"><figcaption>HITS WITH THE FLUKE KEYBOARD OVERLAY</figcaption></figure>
   </section>
 
   <section class="device" id="flux" aria-labelledby="flux-title">
     <div class="device-copy">
-      <p class="eyebrow">PER-PAD MODULATION</p><h2 id="flux-title">FLUX 1.0.5</h2>
+      <p class="eyebrow">PER-PAD MODULATION</p><h2 id="flux-title">FLUX 1.2.0</h2>
       <p>Give each HITS pad two independent LFOs on the drum LFO page. Both keep running between hits, so the next hit picks up the current phase.</p>
-      <ul><li>Set waveform, rate, depth and destination independently for LFO A and B.</li><li>Choose from sine, triangle, rising ramp, falling ramp and square.</li><li>Modulate length, level, pitch, timbre, color, low cut or high cut.</li></ul>
+      <ul><li>Set waveform, rate, depth and destination independently for LFO A and B. Push Green to switch between millisecond and tempo-synced rates.</li><li>Choose from sine, triangle, rising ramp, falling ramp and square.</li><li>Modulate length, level, pitch, timbre, color, low cut or high cut.</li></ul>
       <p class="requirement">Requires the updated HITS build.</p>
     </div>
     <figure><img src="screens/flux.png" alt="FLUX drum LFO page showing two modulation traces and the waveform, rate, depth and target controls" loading="lazy"><figcaption>DRUM LFO PAGE</figcaption></figure>
@@ -60,8 +61,8 @@
 
   <section class="device reverse" id="grip" aria-labelledby="grip-title">
     <div class="device-copy">
-      <p class="eyebrow">COMPRESSOR</p><h2 id="grip-title">GRIP 1.0.4</h2>
-      <p>Shape the dynamics of synths, drums or the master mix. Blend the compressed signal back in with Mix, or use the HITS kick to duck an instrument.</p>
+      <p class="eyebrow">COMPRESSOR</p><h2 id="grip-title">GRIP 1.1.0</h2>
+      <p>Shape the dynamics of synths, drums or the master mix. Blend the compressed signal back in with Mix, or use the HITS kick to duck the drum mix.</p>
       <ul><li>RMS detection and program-dependent compression.</li><li>Set threshold, ratio, attack and release, then fine-tune the response with Knee and Range. Use Makeup and Mix to blend in the compressed signal.</li><li>Optional HITS kick sidechain on drum FX.</li></ul>
       <p class="requirement">GRIP runs on its own. With HITS selected, White push toggles Kick SC on drum FX. Orange push toggles Hold on drum and master FX when HITS is installed and FLUKE is active as the drum sequencer. Kick SC and Hold are hidden on synth FX.</p>
     </div>
@@ -70,7 +71,7 @@
   <section class="credits" id="install">
     <h2>Install</h2>
     <p>Back up and delete earlier versions from the OP-1’s mods folder, then eject and restart. Extract the ZIP, copy the .opmod files to mods, eject, and restart again. Update HITS and FLUX together.</p>
-    <p><a href="https://github.com/VolkerJunginger/OP-1/tree/main/Fluke/Source">Device source and build notes</a></p>
+    <p><a href="https://github.com/VolkerJunginger/OP-1/tree/main/Fluke/Source">Device source and build notes</a> · <a href="https://github.com/VolkerJunginger/OP-1/blob/main/Fluke/CHANGELOG.md">Changelog</a></p>
   </section>
 
   <section class="credits" id="credits" aria-labelledby="credits-title">

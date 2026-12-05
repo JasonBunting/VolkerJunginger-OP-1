@@ -7,9 +7,12 @@
 static struct opus_page shown;
 static int hits, hold = -1, shifted, fn;
 static int sc_labels, hold_labels;
+static int instrument = OPUS_FX_SYNTH;
+static unsigned kick_reads;
 static const struct hits_fluke_link *connected;
 
-unsigned hits_kick_peak(void) { return 0; }
+unsigned hits_kick_peak(void) { ++kick_reads; return 0; }
+int opus_instrument_now(void) { return instrument; }
 int hits_is_selected(void) { return hits; }
 int hits_fluke_hold_state(void) { return hold; }
 int hits_fluke_hold_key(int pressed)
@@ -37,7 +40,15 @@ int fw_snprintf(char *dst, unsigned size, const char *format, ...)
 }
 void *fw_text_new(void *mem, int x, int y, int size, const unsigned char *rgba, int align)
 {
-    (void)size; (void)rgba; (void)align;
+    (void)size; (void)align;
+    if (y == 93) {
+        static const unsigned char encoder_colors[][3] = {
+            {105, 142, 255}, {0, 237, 149}, {205, 205, 255}, {255, 66, 63}
+        };
+        const int column = (x / 1024 - 8) / 78;
+        assert(column >= 0 && column < 4);
+        assert(!memcmp(rgba, encoder_colors[column], 3));
+    }
     unsigned *text = mem;
     text[0] = x / 1024;
     text[1] = y;
@@ -110,6 +121,15 @@ int main(void)
     hold = -1;
     check_labels(1, 0);
     assert(effect.page_key(&shown, 0x3d, 1) && sidechain_enabled);
+    struct comp_state state;
+    struct opus_fx fx = {.state = &state};
+    short samples[BLOCK] = {0};
+    effect.init(&fx);
+    effect.mono(&fx, samples, effect.defaults);
+    assert(kick_reads == 0);
+    instrument = OPUS_FX_DRUM;
+    effect.mono(&fx, samples, effect.defaults);
+    assert(kick_reads == 1);
     assert(effect.page_key(&shown, 0x3d, 0) && sidechain_enabled);
     assert(!effect.page_key(&shown, 0x3e, 1) && sidechain_enabled);
     hold = 0;

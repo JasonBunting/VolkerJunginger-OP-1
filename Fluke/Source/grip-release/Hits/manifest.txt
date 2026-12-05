@@ -2,12 +2,13 @@ opmod     1
 id        esc.hits
 name      Hits
 author    ESC_CODE
-version   1.0.4
+version   1.5.0
 core      2.57
 adds      engine hits
-uses      blue_turn drum t1 "pitch / color"
-uses      green_turn noshift drum t1 "timbre"
-uses      white_turn noshift drum t1 "engine parameter"
+adds      up to six numbered WAV pad models
+uses      blue_turn drum t1 "pitch / drive or color"
+uses      green_turn noshift drum t1 "timbre / resample"
+uses      white_turn noshift drum t1 "engine parameter / attack"
 uses      orange_turn drum t1 "length / high cut"
 uses      blue_push noshift nofn drum t1 "next model"
 uses      green_push noshift nofn drum t1 "next choke group"

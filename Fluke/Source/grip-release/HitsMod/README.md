@@ -1,4 +1,4 @@
-# FLUX 1.0.5
+# FLUX 1.2.0
 
 A dedicated T4 modulator for HITS on the original OP-1. Requires Opus 2 core 2.33 or newer and HITS 1.0.2 or newer with plugin ID `esc.hits`. HITS and FLUKE each load alone. When both are installed, they connect automatically on opening HITS or FLUX.
 
@@ -13,9 +13,13 @@ A dedicated T4 modulator for HITS on the original OP-1. Requires Opus 2 core 2.3
 | Encoder | Parameter |
 | --- | --- |
 | Blue | Sine, triangle, ramp up, ramp down, square |
-| Green | Period from 20 to 10,000 ms in 64 steps |
+| Green | Rate in milliseconds or musical note lengths |
 | White | Bipolar depth from 0 to 100% in 32 steps |
 | Orange | LENGTH, LEVEL, PITCH, TIMBRE, COLOR, LOW CUT, HIGH CUT |
+
+On T4, push the green encoder to switch the selected pad and LFO A/B between **MS** and **SYNC**. The mode and rate are stored in the kit. Switching chooses the closest duration at the current tempo. Old FLUX kits load their saved millisecond rates.
+
+SYNC follows the OP-1 transport phase. Turn green clockwise for shorter note lengths, from two bars down to a thirty-second note, including the dotted and triplet values used by TILT. Under Rate, the green **MS** and **SYNC** labels show the selected mode in bright green.
 
 ## Screen
 
@@ -27,20 +31,20 @@ The native screen uses FLUKE's original drum keyboard SVG and perspective grid. 
 
 HITS routes modulation by the actual drum-engine pad number from MIDI, FLUKE or a played key. If FLUKE transposes the sequence, the keyboard still shows its assigned lanes, and the sounding pad's LFO pair is used.
 
-LENGTH is sampled when each hit starts. The other targets follow the oscillator each audio block. PITCH can move by up to one octave in either direction at full depth. LENGTH and LEVEL are the defaults for LFO A and B. Both LFOs can target the same parameter. Their offsets sum and the final parameter is clamped to the HITS range. Depth starts at zero for both LFOs on every pad. There is no retrigger or tempo sync.
+LENGTH is sampled when each hit starts. The other targets follow the oscillator each audio block. PITCH can move by up to one octave in either direction at full depth. LENGTH and LEVEL are the defaults for LFO A and B. Both LFOs can target the same parameter. Their offsets sum and the final parameter is clamped to the HITS range. Depth starts at zero for both LFOs on every pad. The oscillators run without note retriggering.
 
-The phase clock follows rendered audio blocks independently of note activity. Loading a kit or reselecting the LFO type can reset its runtime phase. The settings use Opus's sound record. Kits saved with the earlier HITS MOD build must select FLUX and re-enter the settings because Opus stores the LFO type by name. Opus preset recall and migration from FLUX 1.1.x to the extended target settings remain to be checked on hardware.
+In MS mode, the phase clock follows rendered audio blocks independently of note activity. Loading a kit or reselecting the LFO type can reset its runtime phase. The settings use Opus's sound record. Kits saved with the earlier HITS MOD build must select FLUX and re-enter the settings because Opus stores the LFO type by name. Opus preset recall and migration from FLUX 1.1.x to the extended target settings remain to be checked on hardware.
 
 ## Desktop check
 
 From the project root on macOS, using the pinned Opus SDK:
 
 ```sh
-kit=work/opus-baseline-2026-11-15/plugin-kit
+kit=work/opus-baseline-2026-12-01/plugin-kit
 clang -std=c11 -Wall -Wextra -Werror -Wno-int-to-pointer-cast \
   -ffunction-sections -fdata-sections -Wl,-dead_strip \
   -fsanitize=address,undefined -fno-sanitize-recover=all \
-  -I "$kit/sdk" work/grip-release/tests/test_hits_mod.c -o /tmp/hits-mod-test
+  -I "$kit/sdk" work/hits-link-audio/grip-release/tests/test_hits_mod.c -o /tmp/hits-mod-test
 /tmp/hits-mod-test
 ```
 

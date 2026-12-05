@@ -20,11 +20,11 @@ Internal modulation depth now scales to the travel available in each direction. 
 
 ## FLUKE, HITS, FLUX and GRIP
 
-**FLUKE 2.0.4** is a generative melody and drum sequencer. **HITS 1.0.4** is a 24-pad drum engine, **FLUX 1.0.5** adds two LFOs per HITS pad, and **GRIP 1.0.4** is a compressor. The set requires original OP-1 firmware 246 and Opus core 2.57 or newer.
+**FLUKE 2.5.0** sequences melodies and six drum lanes. **HITS 1.5.0** pairs 17 synthesis models with six user sample slots. **FLUX 1.2.0** adds two independent LFOs per HITS pad, and **GRIP 1.1.0** shapes dynamics on synth, drum and master FX. The full set requires an original OP-1 with firmware 246 and Opus core 2.57 or newer.
 
-GRIP 1.0.4 hides Kick SC and Hold on synth FX. Kick SC is available on drum FX with HITS selected; Hold is available on drum and master FX with HITS and FLUKE Drum active.
+With SYNC 2.5, FLUKE can follow Link Start/Stop and send its six drum lanes to Ableton Live over Link Audio. HITS sample pads offer four 8-bit Resample settings and a clean playback mode.
 
-[Device page](https://volkerjunginger.github.io/OP-1/fluke.html) · [Download all four](docs/downloads/op1-devices.zip) · [Illustrated manual](docs/manuals/FLUKE%20v.2.0.0%20Manual.pdf) · [Installation and source](Fluke)
+[Device page](https://volkerjunginger.github.io/OP-1/fluke.html) · [Download all four](docs/downloads/op1-devices.zip) · [English manual](docs/manuals/FLUKE-2.5-Manual-EN.pdf) · [HITS Sample Converter](https://volkerjunginger.github.io/OP-1/HITS-Sample-Converter.html) · [Changelog](Fluke/CHANGELOG.md) · [Installation](Fluke/README.md)
 
 ## ESC Delay Trio
 

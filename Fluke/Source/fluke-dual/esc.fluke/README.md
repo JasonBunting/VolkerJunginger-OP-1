@@ -1,6 +1,6 @@
-# Fluke 1.5.3 — Melody + Drum variation
+# FLUKE 2.5.0 — Melody and Drum sequencer
 
-FLUKE 2.0.1 for original OP-1 firmware 246 and Opus core 2.57 or newer. See the [device README](../../../README.md) for downloads and installation. This version adds encoder acceleration to continuous adjustments.
+For original OP-1 firmware 246 and Opus core 2.57 or newer. FLUKE supports encoder acceleration for continuous adjustments and optional Link Start/Stop via SYNC. Version 2.5.0 preserves the accumulated clock phase when a host tick repeats its position.
 
 ## New in 1.5.3
 

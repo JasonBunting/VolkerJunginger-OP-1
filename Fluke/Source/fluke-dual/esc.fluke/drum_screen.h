@@ -93,7 +93,8 @@ static void drum_screen_draw(void *scr,int dt){
    int m[9]={scale,0,0,0,scale*102/100,0,x*1024,layout_upper_y(layout_plot_y(y)),1024};
    int playing=hit&&drum_run.running&&v->current==step&&v->delay<0;
    if(playing&&drum_lit_node){int lit[9]={1085,0,0,0,1107,0,x*1024,layout_upper_y(layout_plot_y(y)),1024};show(drum_lit_node,1);fw_node_set_matrix(drum_lit_node,lit);fw_group_draw(drum_lit_node,*(void **)scr,identity,fw_screen_raster());show(drum_lit_node,0);continue;}
-   if(hit&&lane==edit)drum_paint(drum_dot_color,255,66,63);else if(hit)drum_paint(drum_dot_color,134,166,255);else drum_paint(drum_dot_color,255,255,255);
+   if(hit&&lane==edit)drum_paint(drum_dot_color,255,66,63);else if(hit)drum_paint(drum_dot_color,134,166,255);
+   else drum_paint(drum_dot_color,255,255,255);
    for(int k=0;k<4;k++){if(playing)drum_paint(drum_box_colors[k],0,237,149);else if(lane==edit)drum_paint(drum_box_colors[k],255,66,63);else drum_paint(drum_box_colors[k],186,186,186);}
    if(hit&&drum_box_node){int box[9]={1055,0,0,0,1076,0,x*1024,layout_upper_y(layout_plot_y(y)),1024};show(drum_box_node,1);fw_node_set_matrix(drum_box_node,box);fw_group_draw(drum_box_node,*(void **)scr,identity,fw_screen_raster());show(drum_box_node,0);show(drum_lit_node,0);}
    if(drum_dot_node){show(drum_dot_node,1);fw_node_set_matrix(drum_dot_node,m);fw_shape_draw(drum_dot_node,*(void **)scr,identity,fw_screen_raster());show(drum_dot_node,0);}

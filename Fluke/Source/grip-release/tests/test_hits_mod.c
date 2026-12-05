@@ -18,6 +18,7 @@ static int test_hits_is_selected(void) { return selected; }
 #undef plugin
 #undef hits_is_selected
 
+
 static int slot_number = 2;
 static unsigned fluke_state = (1u << 31) | 5;
 static int shifted, fn_held, fluke_edited = 2;
@@ -28,6 +29,25 @@ static int (*mod_key_event)(int, int);
 static char text_slots[32][32];
 static unsigned lines;
 static unsigned lane_green, lane_red;
+
+static int text_colours[32];
+static unsigned rate_label_rgb[2];
+static struct opus_tempo tempo = {.size = sizeof tempo, .mbpm = 120000};
+static unsigned phase_calls;
+static int art_error;
+
+void opus_tempo(struct opus_tempo *out)
+{
+    assert(out->size == sizeof tempo);
+    *out = tempo;
+}
+
+unsigned opus_tempo_phase(unsigned ticks)
+{
+    assert(ticks > 0);
+    ++phase_calls;
+    return (unsigned)((((unsigned long long)(tempo.ticks % ticks) << 16) + tempo.frac) * 65536 / ticks);
+}
 
 int fluke_drum_root(void) { return 60; }
 int fluke_hits_cut(int pressed) { (void)pressed; return 0; }
@@ -90,6 +110,7 @@ int opus_lfo_register(struct opl_self *self, const struct opus_lfo_type *lfo)
 }
 void opus_on_key(struct opl_self *self, int (*callback)(int, int))
 { (void)self; mod_key_event = callback; }
+void opus_on_setting(struct opl_self *self, void (*fn)(const char *, int)) { assert(self && fn); }
 void opus_on_block_end(struct opl_self *self, void (*callback)(void))
 { (void)self; mod_block_end = callback; }
 void opus_page_fill(int x0, int y0, int x1, int y1, int colour)
@@ -113,16 +134,15 @@ void opus_page_line(int x0, int y0, int x1, int y1, int colour)
 void opus_page_text(struct opl_self *self, int slot, int x, int y, int size, int colour, const char *text)
 {
     (void)self;
-    (void)colour;
     assert((unsigned)slot < 32 && x >= 0 && x < 320 && y >= 2 && y + size <= 147);
+    text_colours[slot] = colour;
     snprintf(text_slots[slot], sizeof text_slots[slot], "%s", text);
 }
 void opus_page_text_right(struct opl_self *self, int slot, int x, int y, int size, int colour, const char *text)
 { opus_page_text(self, slot, x, y, size, colour, text); }
 
-static unsigned char svg_nodes[87][0x51], svg_colours[87][4];
+static unsigned char svg_nodes[288][0x51], svg_colours[288][4];
 static unsigned native_draws, edit_labels, parameter_labels, parameter_values;
-
 static unsigned svg_index(const char *id)
 {
     unsigned index;
@@ -136,6 +156,15 @@ static unsigned svg_index(const char *id)
     if (!strcmp(id, "selectsound")) return 61;
     if (!strcmp(id, "drumkeyboard")) return 86;
     if (sscanf(id, "red%u", &index) == 1) { assert(index < 24); return 62 + index; }
+    if (sscanf(id, "pad%u", &index) == 1) { assert(index < 24); return 87 + index; }
+    if (sscanf(id, "sprite%u", &index) == 1) { assert(index < 128); return 112 + index; }
+    if (!strcmp(id, "flukekeys")) return 240;
+    if (!strcmp(id, "fighteropponent")) return 241;
+    if (!strcmp(id, "sampleopponent")) return 242;
+    if (!strcmp(id, "robotaccent")) return 243;
+    if (!strcmp(id, "roboteye")) return 244;
+    if (!strcmp(id, "robotled")) return 245;
+    if (!strcmp(id, "robotantenna")) return 246;
     assert(!strcmp(id, "fluxart"));
     return 0;
 }
@@ -151,18 +180,28 @@ void *fw_text_new(void *mem, int x, int y, int size, const unsigned char *rgba, 
 {
     assert(rgba[3] == 255);
     if (y == 9) {
-        assert(x == 311 * 1024 && size == 12 && align == 2);
-        ++edit_labels;
+        assert((x == 311 * 1024 || x == 244 * 1024) && size == 12 && align == 2);
+        if (x == 311 * 1024) ++edit_labels;
     }
     if (y == 93 || y == 107) {
         assert(!align && (x / 1024 - 8) % 78 == 0);
         assert(size == (y == 93 ? 11 : 18));
-        if (y == 93) ++parameter_labels;
+        if (y == 93) {
+            static const unsigned char encoder_colors[][3] = {
+                {105, 142, 255}, {0, 237, 149}, {205, 205, 255}, {255, 66, 63}
+            };
+            const int column = (x / 1024 - 8) / 78;
+            assert(column >= 0 && column < 4);
+            assert(!memcmp(rgba, encoder_colors[column], 3));
+            ++parameter_labels;
+        }
         else ++parameter_values;
     }
     unsigned *text = mem;
     text[0] = (unsigned)x;
     text[1] = (unsigned)y;
+    text[2] = (unsigned)rgba[0] << 16 | (unsigned)rgba[1] << 8 | rgba[2];
+    text[3] = (unsigned)size;
     return mem;
 }
 void fw_set_text(void *text, const char *value) { assert(text && value); }
@@ -174,12 +213,33 @@ void fw_text_draw(void *text, void *raster, const int *matrix)
     assert(matrix[0] == scale && matrix[4] == scale);
     assert(matrix[6] == (int)(position[0] / 1024) * (1024 - scale));
     assert(matrix[7] == 146 * (1024 - scale));
+    if (position[1] == 128 && (position[0] == 86 * 1024 || position[0] == 113 * 1024)) {
+        assert(position[3] == 9);
+        rate_label_rgb[position[0] == 113 * 1024] = position[2];
+    }
 }
 int opus_art_text(struct opl_self *self, const char *name, const char *svg, unsigned len)
 {
-    assert(self && !strcmp(name, "panel.svg") && len == strlen(svg));
-    assert(strstr(svg, "id=\"drumkeyboard\""));
-    return 1;
+    assert(self && len == strlen(svg));
+    assert(!strcmp(name, "panel.svg"));
+    assert(strstr(svg, "id=\"drumkeyboard\"") || strstr(svg, "id=\"flukekeys\""));
+    return art_error ? -1 : 1;
+}
+
+static void test_pad_decimate(void)
+{
+    short par[8], stored[8];
+    memcpy(par, kit[0], sizeof par);
+    par[7] = 3 << 13;
+    memcpy(stored, par, sizeof stored);
+    stored[7] = (short)(0x8000u | (unsigned short)par[7]);
+    struct voice normal, restored;
+    short expected[128], actual[128];
+    note_key(&normal, par, 0, 100);
+    note_key(&restored, stored, 0, 100);
+    render(&normal, expected, par, NULL);
+    render(&restored, actual, stored, NULL);
+    assert(!memcmp(expected, actual, sizeof expected));
 }
 
 static void end_block(void)
@@ -466,6 +526,76 @@ static void test_page(short params[PARAM_COUNT])
     selected = 0;
 }
 
+static void test_musical_rate(void)
+{
+    short params[PARAM_COUNT];
+    memcpy(params, defaults, sizeof params);
+    unsigned slot = 2;
+    active_lfo[slot] = 0;
+    current_drum_pad = 0;
+    fluke_state = 0;
+    selected = 1;
+    visible = (struct opus_page){.kind = OPUS_PAGE_LFO, .t = 4, .where = OPUS_FX_DRUM,
+                                 .module = registered, .on = 1, .slot = slot,
+                                 .par = params, .n = PARAM_COUNT};
+    params[0] = WORD(41, 12, TRIANGLE, LEVEL); /* 750 ms at 120 BPM => dotted quarter. */
+    short other = params[1];
+    struct setting before = read_setting(params, 0);
+    assert(!before.sync && periods[before.rate] == 750);
+    void *screen = svg_nodes;
+    registered->screen_init(&screen);
+    registered->page();
+    registered->screen_draw(&screen, 0);
+    assert(!strcmp(text_slots[14], "750"));
+    assert(text_colours[RATE_MS_LABEL] == FLUX_GREEN && text_colours[RATE_SYNC_LABEL] == FLUX_GREEN_DIM);
+    assert(rate_label_rgb[0] == 0x00ed95 && rate_label_rgb[1] == 0x005f3c);
+
+    assert(registered->page_key(&visible, 0x3c, 1));
+    struct setting sync = read_setting(params, 0);
+    assert(sync.sync && !strcmp(division_names[sync.rate], "1/4d") && division_ticks[sync.rate] == 144);
+    assert(sync.wave == before.wave && sync.target == before.target && sync.depth == before.depth);
+    short saved = params[0];
+    assert(registered->page_key(&visible, 0x3c, 0) && params[0] == saved && params[1] == other);
+    registered->page();
+    registered->screen_draw(&screen, 0);
+    assert(!strcmp(text_slots[14], "1/4d"));
+    assert(!strcmp(text_slots[RATE_MS_LABEL], "ms") && !strcmp(text_slots[RATE_SYNC_LABEL], "sync"));
+    assert(text_colours[RATE_MS_LABEL] == FLUX_GREEN_DIM && text_colours[RATE_SYNC_LABEL] == FLUX_GREEN);
+    assert(rate_label_rgb[0] == 0x005f3c && rate_label_rgb[1] == 0x00ed95);
+
+    assert(registered->page_turn(&visible, 1, 1) && unpack(params[0]).rate == sync.rate - 1);
+    assert(registered->page_turn(&visible, 1, -1) && params[0] == saved);
+    assert(registered->page_turn(&visible, 1, 100) && unpack(params[0]).rate == 0);
+    assert(registered->page_turn(&visible, 1, -100) && unpack(params[0]).rate == DIV_COUNT - 1);
+    params[0] = saved;
+    assert(registered->page_turn(&visible, 2, 1) && unpack(params[0]).sync);
+    assert(registered->page_turn(&visible, 3, 1) && read_setting(params, 0).target == PITCH);
+    assert(registered->page_key(&visible, 0x3c, 1));
+    assert(!unpack(params[0]).sync && periods[unpack(params[0]).rate] == 750);
+    assert(read_setting(params, 0).target == PITCH && params[1] == other);
+
+    /* Each division follows the transport once per block even across pads. */
+    params[0] = params[2] = saved;
+    struct clock_state clock = {0};
+    struct opus_lfo lfo = {.instrument = OPUS_FX_DRUM, .slot = slot, .pass = 3,
+                           .params = params, .state = &clock};
+    tempo.ticks = 36;
+    phase_calls = 0;
+    registered->apply(&lfo);
+    assert(clock.osc[0].phase == 0x40000000u && clock.osc[2].phase == clock.osc[0].phase);
+    assert(mod_for_pad(0)->value[PITCH] > 0 && phase_calls == 1);
+    unsigned free_phase = clock.osc[1].phase;
+    registered->tick(&lfo);
+    assert(phase_calls == 1);
+    tempo.ticks = 0;
+    end_block();
+    registered->tick(&lfo);
+    assert(phase_calls == 2 && clock.osc[0].phase == 0 && clock.osc[2].phase == 0);
+    assert(clock.osc[1].phase == free_phase + lfo_phase_step(unpack(other).rate));
+    end_block();
+    puts("PASS FLUX tempo phase, green-push toggling, preset words, native and fallback MS/SYNC colours");
+}
+
 static void test_companion_activity(short params[PARAM_COUNT])
 {
     end_block();
@@ -566,16 +696,133 @@ static void test_grip_connection(void)
            grip_companion->hold_state == hits_fluke_hold_state);
 }
 
+static int defer_timer;
 void opus_key_timer(struct opl_self *self, unsigned ms, void (*fn)(void))
-{ (void)self; assert(ms == 120); fn(); }
+{ (void)self; assert(ms == 120); if (!defer_timer) fn(); }
+static void test_link_stems(void)
+{
+    short pcm[HITS_STEMS * HITS_STEM_FRAMES] = {0};
+    short signal[128];
+    struct voice hit = {0};
+    const unsigned pads = 0u | (2u << 5) | (8u << 10);
+    hits_stem_block(5, pads, pcm);
+    finish_audio_block();
+    init(&hit, 0);
+    note_key(&hit, kit[0], 0, 100);
+    render(&hit, signal, kit[0], NULL);
+    assert(peak(signal) > 0);
+    capture_stem(2, signal, 128); /* Not subscribed. */
+    hits_stem_block(5, pads, pcm);
+    for (unsigned i = 0; i < HITS_STEM_FRAMES; ++i) {
+        assert(pcm[i] == signal[(i / 4) * 8]);
+        assert(pcm[2 * HITS_STEM_FRAMES + i] == 0);
+    }
+    finish_audio_block();
+    for (unsigned i = 0; i < 128; ++i) signal[i] = 22000;
+    capture_stem(8, signal, 16);
+    capture_stem(8, signal, 8);
+    hits_stem_block(5, pads, pcm);
+    assert(pcm[128] == 32767 && pcm[132] == 22000 && pcm[136] == 0);
+    capture_stem(0, signal, 8);
+    hits_stem_block(1, pads | 1u, pcm); /* Reassignment discards the old pad. */
+    assert(pcm[0] == 0);
+    finish_audio_block();
+    finish_audio_block(); /* No consumer renewed the request. */
+    assert(!stem_mask);
+    const unsigned keys[HITS_STEMS] = {18, 0, 6, 3, 21, 11};
+    unsigned six_pads = 0;
+    for (unsigned lane = 0; lane < HITS_STEMS; ++lane)
+        six_pads |= keys[lane] << (lane * HITS_STEM_PAD_BITS);
+    hits_stem_block(HITS_STEM_MASK, six_pads, pcm);
+    finish_audio_block();
+    short expected[HITS_STEMS][HITS_STEM_FRAMES];
+    for (unsigned lane = 0; lane < HITS_STEMS; ++lane) {
+        struct voice voice = {0};
+        unsigned pad = keys[lane];
+        init(&voice, (int)lane);
+        note_key(&voice, kit[pad], (int)pad, 100);
+        render(&voice, signal, kit[pad], NULL);
+        for (unsigned i = 0; i < HITS_STEM_FRAMES; ++i)
+            expected[lane][i] = signal[(i / 4) * 8];
+    }
+    hits_stem_block(HITS_STEM_MASK, six_pads, pcm);
+    assert(!memcmp(pcm, expected, sizeof pcm));
+    hits_stem_block(0, HITS_STEM_EMPTY, NULL);
+    finish_audio_block();
+    puts("PASS HITS PCM stems: six simultaneous voices, subscription gate, summed tails, clipping, reassignment, disconnect");
+}
+
+static void test_dynamic_stems(void)
+{
+    const unsigned keys[HITS_STEMS] = {23, 3, 0, 7, 18, 12};
+    short pcm[HITS_STEMS * HITS_STEM_FRAMES] = {0};
+    short signal[128];
+    struct voice voice = {0};
+    init(&voice, 0);
+    note_key(&voice, kit[4], 4, 100);
+    assert(learned_pads == HITS_STEM_EMPTY);
+    hits_learn.enable(1);
+    note_key(&voice, kit[5], 5, 0);
+    note_key(&voice, kit[0], 24, 100);
+    assert((learned_pads & HITS_STEM_EMPTY) == HITS_STEM_EMPTY);
+    hits_stem_block(HITS_STEM_MASK, HITS_STEM_DYNAMIC, pcm);
+    finish_audio_block();
+    short expected[HITS_STEMS][HITS_STEM_FRAMES];
+    for (unsigned lane = 0; lane < HITS_STEMS; ++lane) {
+        unsigned pad = keys[lane];
+        note_key(&voice, kit[pad], (int)pad, 100);
+        render(&voice, signal, kit[pad], NULL);
+        for (unsigned i = 0; i < HITS_STEM_FRAMES; ++i)
+            expected[lane][i] = signal[(i / 4) * 8];
+        assert(peak(signal) > 0);
+        note_key(&voice, kit[pad], (int)pad, 100);
+    }
+    note_key(&voice, kit[2], 2, 100);
+    render(&voice, signal, kit[2], NULL);
+    hits_stem_block(HITS_STEM_MASK, HITS_STEM_DYNAMIC, pcm);
+    assert(!memcmp(pcm, expected, sizeof pcm));
+    for (unsigned lane = 0; lane < HITS_STEMS; ++lane)
+        assert(hits_stem_pad(learned_pads, lane) == keys[lane]);
+    hits_stem_block(0, HITS_STEM_EMPTY, NULL); /* Live disconnect. */
+    hits_learn.enable(1); /* Reapply without clearing the assignment. */
+    hits_stem_block(4, HITS_STEM_DYNAMIC, pcm);
+    capture_stem(keys[0], signal, 128);
+    capture_stem(keys[2], signal, 128);
+    assert(stem_written == 4);
+    hits_learn.enable(0);
+    hits_learn.enable(1);
+    hits_stem_block(4, HITS_STEM_DYNAMIC, pcm);
+    for (unsigned i = 0; i < HITS_STEM_FRAMES; ++i)
+        assert(pcm[2 * HITS_STEM_FRAMES + i] == 0);
+    hits_stem_block(0, HITS_STEM_EMPTY, NULL);
+    note_key(&voice, kit[2], 2, 100); /* Learn with no subscribers. */
+    assert(hits_stem_pad(learned_pads, 0) == 2);
+    assert(hits_stem_pad(learned_pads, 1) == HITS_STEM_NO_PAD);
+    hits_learn.enable(0);
+    hits_stem_block(1, keys[0], pcm);
+    capture_stem(keys[0], signal, 128);
+    hits_stem_block(1, keys[0], pcm);
+    for (unsigned i = 0; i < HITS_STEM_FRAMES; ++i)
+        assert(pcm[i] == signal[(i / 4) * 8]);
+    hits_stem_block(0, HITS_STEM_EMPTY, NULL);
+    finish_audio_block();
+    puts("PASS dynamic HITS: first-block audio, distinct pads, seventh ignored, subscriptions, reset, FLUKE handoff");
+}
+
 int main(void)
 {
     struct opl_self self = {0};
+    art_error = 1;
+    assert(hits_mod_init(&self) == -1 && !registered);
+    art_error = 0;
     assert(hits_mod_init(&self) == 0);
     assert(registered->nparams == 60 && !registered->trigger);
     short params[PARAM_COUNT];
     memcpy(params, registered->defaults, sizeof params);
     test_waveforms();
+    test_pad_decimate();
+    test_link_stems();
+    test_dynamic_stems();
     test_transport(params);
     test_extended_targets(params);
     test_direct_hits_selection(params);
@@ -590,8 +837,10 @@ int main(void)
     assert(registered->page_key(&flux_page, HITS_FLUKE_CONNECT_KEY, 0) && fluke_link == &link);
     assert(engine.page_key(&hits_page, HITS_FLUKE_CONNECT_KEY, 0));
     test_page(params);
+    test_musical_rate();
     test_companion_activity(params);
     test_edit_pad_retarget();
     test_grip_connection();
     puts("PASS waveform, per-pad HITS audio, silent phase, bypass, slot isolation, controls and display state");
+    return 0;
 }

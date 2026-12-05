@@ -2,6 +2,7 @@
 #include "opus_plugin.h"
 #include "op1fw.h"
 #include "core.h"
+#include "../../shared/fluke_transport.h"
 #include "../../grip-release/Hits/encoder_speed.h"
 static struct encoder_speed fluke_speed;
 static void fluke_expire(void) { fluke_speed.burst = 0; }
@@ -26,6 +27,8 @@ static volatile unsigned drum_fx_on;
 static struct opus_sequencer seq;
 /* Opus choices: Play & Rec, Rec (default), Off. */
 static int autostart=1,tape_playing;
+static int link_follow,link_hold_mode=-1,link_block_mode=-1;
+static int link_step_owner=-1;
 static unsigned char mono_colors[16][4];
 static void *color_art,*mono_art,*popup;
 static void *header_dividers[2];
@@ -46,13 +49,25 @@ static const unsigned char soft_blue[4]={155,174,224,255};
 static const unsigned char key_selected_green[4]={8,204,131,255};
 static const unsigned char soft_green[4]={138,203,177,255};
 static const unsigned char caption_white[4]={255,255,255,255};
-static void note_on(int pitch,int vel){int ev[4]={pitch,vel,1,0};fw_vc_note_on(ev,opus_seq_mode()==1?drum_run.transpose:0);}
+static void note_on(int pitch, int velocity)
+{
+ int event[4] = {pitch, velocity, 1, 0};
+ int mode = link_step_owner < 0 ? opus_seq_mode() : link_step_owner;
+ fw_vc_note_on(event, mode == 1 ? drum_run.transpose : 0);
+}
 static void note_off(int pitch){int ev[4]={pitch,0,1,0};fw_vc_note_off(ev);}
 static int mode_ok(int mode){return mode==0||mode==1;}
 static int active_mode(void){int m=opus_seq_mode();return m<0?opus_instrument_now():m;}
 static int noop(void *p){(void)p;return 0;}
 #include "host_sync.h"
-static void halt(void *p){int owner=player_owner(p);host_sync.pending[owner]=host_sync.auto_hold[owner]=0;if(owner==1){drum_stop();drum_run.latch=0;}else {stop(&run);run.latch=0;}}
+static void halt(void *p)
+{
+ int owner=player_owner(p);
+ if(!mode_ok(owner))return;
+ host_sync.pending[owner]=host_sync.auto_hold[owner]=0;
+ if(owner==1){drum_stop();drum_run.latch=0;}
+ else {stop(&run);run.latch=0;}
+}
 static int hits_cut_held;
 static int drum_edit_exit_key_held;
 static int companion_edit_pad = -1;
@@ -185,11 +200,17 @@ static int down(void *p,int key,int shift){
 }
 static void up(void *p,int key){
  if(key<0||key>23)return;
- if(player_owner(p)==1){unsigned bit=1u<<key;if(drum_run.gestures&bit){drum_run.gestures&=~bit;return;}if(!((unsigned)drum_run.held&bit))return;drum_run.held&=~(int)bit;if(!drum_run.held&&!drum_run.latch)drum_stop();return;}
+ int owner=player_owner(p);
+ if(!mode_ok(owner))return;
+ if(owner==1){unsigned bit=1u<<key;if(drum_run.gestures&bit){drum_run.gestures&=~bit;return;}if(!((unsigned)drum_run.held&bit))return;drum_run.held&=~(int)bit;if(!drum_run.held&&!drum_run.latch)drum_stop();return;}
  unsigned bit=1u<<key;
  if(key_gestures&bit){key_gestures&=~bit;return;}
  if(!((unsigned)run.held&bit))return;
  run.held&=~(int)bit;if(!run.held&&!run.latch)stop(&run);
+}
+static void run_step(int owner)
+{
+ if(owner==0){snapshot_tick();advance(&run,&pattern);}else {drum_snapshot_tick();drum_tick();}
 }
 static void tick(void *p,int pos){
  int owner=player_owner(p);if(!mode_ok(owner))return;
@@ -197,10 +218,11 @@ static void tick(void *p,int pos){
  int running=owner==0?run.running:drum_run.running;
  if(!running){host_sync.pending[owner]=0;if(owner==0)snapshot_tick();else drum_snapshot_tick();return;}
  /* Also cover automatically started held Drum lanes/New. */
- if(owner==0&&run.latch&&run.current<0)host_sync.pending[0]=1;
- if(owner==1&&drum_run.latch&&drum_run.ticks==0)host_sync.pending[1]=1;
+ if(!host_sync.pending[owner] &&
+    (owner==0?(run.latch&&run.current<0):(drum_run.latch&&drum_run.ticks==0)))
+  host_sync.pending[owner]=WAIT_GRID;
  if(!host_sync_ready(owner))return;
- if(owner==0){snapshot_tick();advance(&run,&pattern);}else {drum_snapshot_tick();drum_tick();}
+ run_step(owner);
 }
 static const struct opus_os_vfn vtable[8]={{0,0,0},{0,0,noop},{0,0,down},{0,0,up},{0,0,halt},{0,0,tick},{0,0,noop},{0,0,halt}};
 static struct {const struct opus_os_vfn *vt;unsigned pad[7];} players[2]={{vtable,{0}},{vtable,{0}}};
@@ -246,8 +268,75 @@ static void tape_autostart(void){
  if(m==0){if(!run.latch)host_sync.auto_hold[0]=1;run.latch=1;if(!run.running)host_sync_start(0);}
  else {if(!drum_run.latch)host_sync.auto_hold[1]=1;drum_run.latch=1;if(!drum_run.running&&drums.count)host_sync_start(1);}
 }
+enum link_start_mode { LINK_JOIN, LINK_RESTART_ON_TICK, LINK_START_IN_BLOCK };
+
+static void fluke_link_set_playing(unsigned playing, int mode, enum link_start_mode start_mode)
+{
+ if (!playing) {
+  int previous_owner = link_hold_mode;
+  link_hold_mode = link_block_mode = -1;
+  if (mode_ok(previous_owner))
+   halt(&players[previous_owner]);
+  return;
+ }
+
+ if (!link_follow || !mode_ok(mode) || !host_sync.selected[mode] ||
+     (mode == 1 && !drums.count))
+  return;
+
+ int running = mode == 0 ? run.running : drum_run.running;
+ link_hold_mode = mode;
+ host_sync.auto_hold[mode] = 0;
+ if (mode == 0)
+  run.latch = 1;
+ else
+  drum_run.latch = 1;
+ if (!running || start_mode == LINK_RESTART_ON_TICK)
+  host_sync_start(mode);
+
+ if (start_mode == LINK_RESTART_ON_TICK)
+  host_sync.pending[mode] = LINK_ORIGIN;
+ if (start_mode != LINK_START_IN_BLOCK)
+  return;
+
+ // Preserve the phase of a running player. The native MIDI Start owns Tape.
+ link_block_mode = mode;
+ if (running)
+  return;
+ host_sync.pending[mode] = 0;
+ link_step_owner = mode;
+ run_step(mode);
+ link_step_owner = -1;
+}
+static void fluke_link_playing(unsigned playing)
+{
+ fluke_link_set_playing(playing, active_mode(), LINK_JOIN);
+}
+static const struct fluke_transport_v1 fluke_transport __attribute__((used)) = {
+ .tag = FLUKE_TRANSPORT_TAG, .set_playing = fluke_link_playing
+};
+static void fluke_link_clock_transport(unsigned flags)
+{
+ fluke_link_set_playing(flags & FLUKE_LINK_PLAYING, active_mode(),
+                       flags & FLUKE_LINK_REMOTE_START ? LINK_RESTART_ON_TICK : LINK_JOIN);
+}
+static const struct fluke_transport_v2 fluke_clock_transport __attribute__((used)) = {
+ .tag = FLUKE_CLOCK_TRANSPORT_TAG, .set_transport = fluke_link_clock_transport
+};
+static void fluke_link_block_transport(unsigned flags)
+{
+ if (flags & FLUKE_LINK_REMOTE_START)
+  fluke_link_set_playing(1, opus_instrument_now(), LINK_START_IN_BLOCK);
+ else
+  fluke_link_playing(flags & FLUKE_LINK_PLAYING);
+}
+static const struct fluke_transport_v3 fluke_block_transport __attribute__((used)) = {
+ .tag = FLUKE_BLOCK_TRANSPORT_TAG, .set_transport = fluke_link_block_transport
+};
 static void fluke_main(void){connect_visible_hits();tape_autostart();snapshot_main();drum_snapshot_main();}
 static void chosen(int m,int on){
+ if(link_hold_mode==m)link_hold_mode=-1;
+ if(link_block_mode==m)link_block_mode=-1;
  if(mode_ok(m)){host_sync.selected[m]=!!on;host_sync.pending[m]=host_sync.auto_hold[m]=0;}
  if(m==1){
   int pad=companion_edit_pad;
@@ -273,9 +362,11 @@ static void chosen(int m,int on){
  }
 }
 static void midi_start(int m){
- if(!mode_ok(m))return;
+ if(!mode_ok(m)||link_block_mode==m)return;
  host_sync.reset=1;
- if((m==0&&(run.running||run.latch))||(m==1&&(drum_run.running||drum_run.latch)))host_sync_start(m);
+ if(host_sync.pending[m]!=LINK_ORIGIN &&
+    ((m==0&&(run.running||run.latch))||(m==1&&(drum_run.running||drum_run.latch))))
+  host_sync_start(m);
 }
 /* Observe transport without consuming its stock action, including off-page Play.
  * Remember Hold before the OS can call its stop callback during transport work. */
@@ -428,6 +519,33 @@ static int fluke_drum_root(void)
     return bounded(60 + drum_run.transpose, 0, 127);
 }
 
+#include "../../shared/hits_stems.h"
+_Static_assert(HITS_STEMS == DRUM_LANES, "Link Audio has one channel per FLUKE Drum lane");
+
+static unsigned fluke_stem_pads(void)
+{
+    unsigned pads = 0;
+    int count = drums.count;
+    for (unsigned lane = 0; lane < HITS_STEMS; ++lane) {
+        unsigned pad = (int)lane < count ? (unsigned)drums.keys[lane] : HITS_STEM_NO_PAD;
+        pads |= (pad < 24 ? pad : HITS_STEM_NO_PAD) << (lane * HITS_STEM_PAD_BITS);
+    }
+    return pads;
+}
+
+static const volatile struct fluke_stems_v2 fluke_stems __attribute__((used)) = {
+    FLUKE_STEMS_TAG, fluke_stem_pads
+};
+
+static unsigned fluke_stem_route(void)
+{
+    return host_sync.selected[1] ? FLUKE_STEM_ACTIVE | fluke_stem_pads() : 0;
+}
+
+static const volatile struct fluke_stem_route_v3 fluke_route __attribute__((used)) = {
+    FLUKE_STEM_ROUTE_TAG, fluke_stem_route
+};
+
 /* Read-only drum selection for companion screens, called on the display thread. */
 static unsigned fluke_drum_keys(int *edited)
 {
@@ -484,7 +602,8 @@ static void screen_init(void *scr){
  /* Native text objects keep independent monochrome colors. */
  for(int i=0;i<16;i++){
   int x=i==0?230:i==1?266:i==15?160:8+((i<6?i-2:i<10?i-6:i<14?i-10:3)*78);
-  int y=i<2||i==15?9:i<6?93:i<10?107:128;
+  int y=i<2||i==15?9:i<6?93:
+        i<10?107:128;
   int size=i<6||i==15?11:i<10?18:9;
   const unsigned char *c=i==13?hold_dim:i==15?page_color:i<2?root_color:i<10?rgba[(i-2)%4]:i==10?soft_blue:i==11?soft_green:caption_white;
   unsigned char *grey=mono_colors[i];grey[0]=grey[1]=grey[2]=(c[0]*77+c[1]*150+c[2]*29)/256;grey[3]=255;
@@ -561,6 +680,8 @@ static void screen_draw(void *scr,int dt){
 static struct opus_sequencer seq={.size=sizeof seq,.name="fluke",.player=get_player,.key=key,.turn=turn,
  .midi_start=midi_start,.chosen=chosen,.screen_init=screen_init,.screen_draw=screen_draw};
 static void global_key_setting(const char *name,int value){
+ static const char link[]="linkfollow";int l=0;while(link[l]&&name[l]==link[l])l++;
+ if(!link[l]&&!name[l]){link_follow=!!value;if(!link_follow)fluke_link_playing(0);return;}
  static const char overlay[]="hitsoverlay";int h=0;while(overlay[h]&&name[h]==overlay[h])h++;
  if(!overlay[h]&&!name[h]){hits_overlay_on=!!value;return;}
  static const char automatic[]="autostart";int a=0;while(automatic[a]&&name[a]==automatic[a])a++;
@@ -631,6 +752,7 @@ int opl_init(struct opl_self *self){
  hits_overlay_on=!!opus_setting(self,"hitsoverlay");
  drum_keyboard_transpose=!!opus_setting(self,"drumkeys");
  autostart=bounded(opus_setting(self,"autostart"),0,2);
+ link_follow=!!opus_setting(self,"linkfollow");link_hold_mode=link_block_mode=-1;
  {struct opus_tempo t={.size=sizeof t};opus_tempo(&t);tape_playing=t.playing;}
  global_key_enabled=!!opus_setting(self,"globalkey");global_key=-1;key_gestures=0;
  opus_on_setting(self,global_key_setting);

@@ -2,7 +2,7 @@ opmod 1
 id esc.fluke
 name Fluke
 author ESC_CODE & Marbles by E. Gillet
-version 2.0.4
+version 2.5.0
 core 2.57
 adds synth sequencer fluke
 adds drum sequencer fluke
@@ -23,3 +23,4 @@ setting globalkey off,on on "global key"
 setting drumkeys preview,transpose transpose "drum keys"
 setting autostart play+rec,rec,off rec "autostart"
 setting hitsoverlay off,on on "Hits overlay"
+setting linkfollow off,on off "Link Start/Stop"
