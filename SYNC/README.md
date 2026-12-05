@@ -1,28 +1,63 @@
-# SYNC + FX RACK
+# SYNC 2.5 and FX RACK 1.5
 
-Send microphone, line or FM radio audio to Ableton Live. Receive Link Audio in Tape/Sampler, FX RACK or TRACE, including simultaneous FX RACK and TRACE routing. Select clock and Link Audio independently in the OPUS Mods menu. SYNC requires OPUS Core 2.68 or newer.
+Connect the original OP-1 to Ableton Live over USB. SYNC provides MIDI,
+Link and Pulse clock plus bidirectional Link Audio. FX RACK processes a
+physical input, a Tape track or a Link Audio return through the OP-1’s
+synth effects.
 
-[Download devices and manual (ZIP)](https://raw.githubusercontent.com/VolkerJunginger/OP-1/main/SYNC/SYNC-2.0.2-FXRACK-1.1.2.zip) · [English manual (PDF)](https://raw.githubusercontent.com/VolkerJunginger/OP-1/main/SYNC/SYNC-2.0-FXRACK-1.1.2-Manual-EN.pdf) · [Device page and credits](https://volkerjunginger.github.io/OP-1/sync.html)
+[Download both devices and manual (ZIP)](https://raw.githubusercontent.com/VolkerJunginger/OP-1/main/SYNC/SYNC-2.5-FXRACK-1.5.zip) ·
+[English manual (PDF)](https://raw.githubusercontent.com/VolkerJunginger/OP-1/main/SYNC/SYNC-2.5-FXRACK-1.5-Manual-EN.pdf) ·
+[Changelog](CHANGELOG.md) ·
+[Device page](https://volkerjunginger.github.io/OP-1/sync.html)
 
-| Device | Version | Function |
+| Device | Version | Requirements |
 | --- | --- | --- |
-| SYNC | 2.0.2 | USB MIDI, Ableton Link and Pulse clock with bidirectional Link Audio. |
-| FXRACK | 1.1.2 | Live and Tape input effects and mono WAV recording. |
+| SYNC | 2.5 | Original OP-1, firmware 246, OPUS Core 2.69 or newer |
+| FX RACK | 1.5 | Original OP-1, firmware 246, OPUS Core 2.69 or newer |
 
 ## Installation
 
-Use the original Teenage Engineering OP-1 with firmware 246 and OPUS. Delete older copies from the mods folder and restart the OP-1. Reconnect in disk mode, copy the .opmod files into the mods folder, eject and restart. Enable the devices in OPUS.
+In disk mode, remove older copies of SYNC and FX RACK from the mods folder.
+Eject and restart. Reconnect in disk mode and copy both .opmod files to
+the mods folder. Eject, restart and enable the devices in OPUS.
 
-## Tape input in FXRACK
+## Link Audio and FLUKE
 
-Select the recording track in Tape mode. In the FXRACK Synth engine, turn the blue encoder on T1 to pick one of the other three single Tape tracks. With Tape 1 selected for recording, the choices are Tape 2, 3 and 4. If the current input becomes the recording track, FXRACK mutes it and displays **CHOOSE TAPE**.
+- Enable **Link Audio** separately from the clock source in the OPUS Mods
+  menu. SYNC can transmit up to 12 audio channels. Choose Synth or Drum
+  before or after their effects, Tape, Master or live inputs as needed.
+  Instrument sends follow the active Synth, Drum or FX RACK.
+- **6 Outs** exposes **Drum 1–6** as individual mono channels in Live.
+  With a compatible FLUKE selected in Drum mode, the lanes map to outputs
+  1–6 with HITS or Drum Sampler. With another sequencer, SYNC learns the
+  first six distinct pads played. Press **Shift + Drum** to clear that map.
+- Enable **Follow Start / Stop** in SYNC and **Link Start/Stop** in a
+  compatible FLUKE, such as FLUKE 2.5.0. Start Live to start Tape and FLUKE
+  on the first eligible Link downbeat. Live Stop releases FLUKE’s Hold
+  and active notes. Play and Stop on the OP-1 control the local player.
+- Receive a selected Live stream in **Tape/Sampler**, **FX RACK**,
+  **TRACE**, or **FX RACK and TRACE together**. Use **LINK SOURCE**
+  to select the stream.
 
-The Tape input is taken before the track fader and works locally on the OP-1. Lower the source track in the Tape mixer to hear only the processed signal. Press the orange encoder on FXRACK T1 to record the processed output as a mono WAV.
+## FX RACK inputs, effects and recording
 
-FXRACK 1.1.2 passed the user's OP-1 test, the Blackfin build and the host suite.
+Select FX RACK as a Synth engine. Turn Blue on T1 to choose mic, line,
+radio, USB, Link Audio or an individual Tape track. The three Tape
+tracks other than the recording track are selectable. The Tape tap is
+pre-fader. If you select the current source for recording, FX RACK
+mutes it and displays **CHOOSE TAPE**.
 
-## Credits
+T3 controls the native Synth FX. T2 opens the additional FX RACK
+insert. Press Orange on T1 to record up to four minutes of the
+processed mono output. The 16-bit, 44.1 kHz WAV files appear in
+`mods/records` in disk mode. The same signal appears in Live as
+**FXRACK Out** when the Link Audio send is active.
 
-Developed by Volker Junginger / ESC_CODE. Thanks to LizardMan and the OPUS contributors. SYNC incorporates Pulse Sync, Ableton Link and lwIP. See [third-party notices](THIRD_PARTY_NOTICES.md), [license](LICENSE) and [corresponding source](SYNC-2.0.2-Source.zip).
+## Credits and source
 
-[Device build sources](FXRACK-1.1.2-Source.zip)
+Developed by Volker Junginger / ESC_CODE. Thanks to LizardMan and the
+OPUS contributors. SYNC incorporates Pulse Sync, Ableton Link and lwIP.
+See the [license](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md).
+
+[SYNC 2.5 source](SYNC-2.5-Source.zip) ·
+[FX RACK 1.5 source](FXRACK-1.5-Source.zip)

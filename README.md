@@ -4,11 +4,11 @@ Tools and plugins for the **original Teenage Engineering OP-1**.
 
 [**ESC_CODE device pages**](https://volkerjunginger.github.io/OP-1/)
 
-## SYNC 2.0.2 and FX RACK 1.1.2
+## SYNC 2.5 and FX RACK 1.5
 
-SYNC provides MIDI, Ableton Link and Pulse clock plus bidirectional Link Audio. FX RACK processes live inputs or an individual Tape track through OP-1 effects and records the result as a mono WAV.
+SYNC adds six individual drum sends for Ableton Live, including FLUKE lane mapping, and can follow Live’s transport. FX RACK processes live inputs, Tape tracks or a Link Audio return and records the result as a mono WAV. Both devices require OPUS Core 2.69 or newer on the original OP-1.
 
-[Device page](https://volkerjunginger.github.io/OP-1/sync.html) · [Download both devices + manual](SYNC/SYNC-2.0.2-FXRACK-1.1.2.zip) · [Manual PDF](SYNC/SYNC-2.0-FXRACK-1.1.2-Manual-EN.pdf) · [Installation, source and credits](SYNC)
+[Device page](https://volkerjunginger.github.io/OP-1/sync.html) · [Download both devices + manual](SYNC/SYNC-2.5-FXRACK-1.5.zip) · [Manual PDF](SYNC/SYNC-2.5-FXRACK-1.5-Manual-EN.pdf) · [Changelog](SYNC/CHANGELOG.md) · [Installation, source and credits](SYNC)
 
 ## one to many
 
