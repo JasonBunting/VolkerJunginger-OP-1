@@ -2,11 +2,10 @@ opmod 1
 id esc.flux
 name FLUX
 author ESC_CODE
-version 1.2.0
+version 1.2.4
 core 2.33
-needs esc.hits 1.0.2
 adds lfo flux
-uses keyboard shift nofn drum t4 "select HITS pad"
+uses keyboard shift nofn drum t4 "select drum pad"
 uses orange_push noshift nofn drum t4 "Fluke hold"
 uses blue_push noshift nofn drum t4 "select LFO A or B"
 uses blue_turn noshift nofn drum t4 "wave"

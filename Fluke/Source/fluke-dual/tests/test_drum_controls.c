@@ -44,6 +44,8 @@ int main(void){
  /* Cut + wrong note is harmless; Cut + edited note deletes and leaves Edit. */
  key(1,0x0c,1);note_gesture(0,0);assert(drums.count==3&&drum_run.edit==1);note_gesture(2,0);key(1,0x0c,0);assert(drums.count==2&&drum_find(2)<0&&drum_run.edit==-1);
  /* ALL cannot delete lanes with the chord. */
+ key(1,0x0c,1);assert(drum_run.jump_pending);drum_run.jump_pending=0;
+ key(1,0x0c,1);assert(!drum_run.jump_pending);key(1,0x0c,0);
  key(1,0x0c,1);note_gesture(0,0);key(1,0x0c,0);assert(drums.count==2);drum_stop();
  note_gesture(4,1);assert(drums.count==3&&!drum_run.running&&drums.lanes[2].p[DS_SWING]==0);
  /* Keep the same edited note when moving from FLUKE to HITS.
@@ -74,6 +76,19 @@ int main(void){
  mock_drum_page_engine=&link_engine;
  transport_before(0x26,1);
  assert(hits_linked && registered_hits_link && registered_hits_link->keys==fluke_drum_keys);
+ static const struct opus_engine hitsmd_engine={.size=sizeof(struct opus_engine),.name="hitsmd",.page_key=connect_request};
+ assert(!hitsmd_linked);
+ mock_drum_page_engine=&hitsmd_engine;
+ registered_hits_link=0;fluke_main();
+ assert(hitsmd_linked && hits_linked && registered_hits_link && registered_hits_link->hold==fluke_hits_hold);
+ int hold_before=drum_run.latch;assert(registered_hits_link->hold(1));assert(drum_run.latch!=hold_before);
+ assert(registered_hits_link->hold(0));assert(drum_run.latch!=hold_before);
+ assert(registered_hits_link->hold(1));assert(registered_hits_link->hold(0));assert(drum_run.latch==hold_before);
+ mock_drum_page_engine=&link_engine;registered_hits_link=0;fluke_main();assert(!registered_hits_link);
+ registered_hits_link=0;hitsmd_linked=0;hits_linked=0;
+ mock_drum_page_engine=&hitsmd_engine;fluke_main();assert(hitsmd_linked&&!hits_linked);
+ mock_drum_page_engine=&link_engine;fluke_main();assert(hitsmd_linked&&hits_linked);
+
  assert(registered_hits_link->edit==fluke_hits_select_pad && registered_hits_link->hold==fluke_hits_hold);
  hits_linked=0;registered_hits_link=0;
  mock_drum_page_engine=0;mock_drum_page_lfo=&link_lfo;
@@ -90,6 +105,16 @@ int main(void){
  assert(mock_selected_drum_key==23 && ons==played);
  assert(!down(&players[1],23,1));up(&players[1],23);
  fluke_drum_keys(&edited);assert(edited==23 && drums.count==lane_count+1 && drum_run.edit==drum_find(23));
+ /* HITSMD's Split callback uses this same registered companion link.
+  * Wrong note preserves the lane; the edited note deletes even with Shift. */
+ mock_drum_page_engine=&hitsmd_engine;
+ assert(registered_hits_link->cut(1));
+ note_gesture(0,0);assert(drums.count==lane_count+1&&drum_find(23)>=0);
+ note_gesture(23,1);assert(drums.count==lane_count&&drum_find(23)<0&&drum_run.edit==-1);
+ assert(registered_hits_link->cut(0)&&!hits_cut_held);
+ mock_drum_page_engine=&link_engine;
+ fluke_hits_select_pad(23);
+ assert(drums.count==lane_count+1&&drum_run.edit==drum_find(23));
  fluke_hits_select_pad(0);
  assert(!down(&players[1],0,1));up(&players[1],0);
  fluke_drum_keys(&edited);assert(edited==0 && drums.count==lane_count+1 && drum_run.edit==drum_find(0));

@@ -10,13 +10,11 @@
 static int selected = 1;
 static int test_hits_is_selected(void) { return selected; }
 
-#define hits_is_selected test_hits_is_selected
 #define plugin mod_plugin
 #define opl_init hits_mod_init
 #include "../HitsMod/hitsmod.c"
 #undef opl_init
 #undef plugin
-#undef hits_is_selected
 
 
 static int slot_number = 2;
@@ -110,6 +108,7 @@ int opus_lfo_register(struct opl_self *self, const struct opus_lfo_type *lfo)
 }
 void opus_on_key(struct opl_self *self, int (*callback)(int, int))
 { (void)self; mod_key_event = callback; }
+void opus_on_main_pass(struct opl_self *self,void(*fn)(void)){assert(self&&fn);}
 void opus_on_setting(struct opl_self *self, void (*fn)(const char *, int)) { assert(self && fn); }
 void opus_on_block_end(struct opl_self *self, void (*callback)(void))
 { (void)self; mod_block_end = callback; }
@@ -204,7 +203,18 @@ void *fw_text_new(void *mem, int x, int y, int size, const unsigned char *rgba, 
     text[3] = (unsigned)size;
     return mem;
 }
-void fw_set_text(void *text, const char *value) { assert(text && value); }
+static char native_target[3][16];
+void fw_set_text(void *text, const char *value) {
+    assert(text && value);
+    unsigned *pos=text;
+    int index=pos[0]==252u*1024u&&pos[1]==38?0:
+              pos[0]==252u*1024u&&pos[1]==65?1:
+              pos[0]==242u*1024u&&pos[1]==107?2:-1;
+    if(index>=0){
+        for(const char *p=value;*p;++p)assert(*p<'A'||*p>'Z');
+        snprintf(native_target[index],sizeof native_target[index],"%s",value);
+    }
+}
 void fw_text_draw(void *text, void *raster, const int *matrix)
 {
     unsigned *position = text;
@@ -358,6 +368,42 @@ static void test_transport(short params[PARAM_COUNT])
     end_block();
 }
 
+static void test_relative_modulation(void)
+{
+    assert(hits_mod_relative(100,0,127,16384)==114);
+    assert(hits_mod_relative(100,0,127,-16384)==50);
+    assert(hits_mod_relative(100,0,127,0)==100);
+    assert(hits_mod_relative(24575,0,32767,16384)==28671);
+    for (int base=0; base<=127; ++base) {
+        assert(hits_mod_relative(base,0,127,-32767)==0);
+        assert(hits_mod_relative(base,0,127,32767)==127);
+        int prev=0;
+        for (int delta=-32767; delta<=32767; delta+=127) {
+            int value=hits_mod_relative(base,0,127,delta);
+            assert(value>=prev && value<=127);
+            prev=value;
+        }
+    }
+    assert(hits_mod_relative(-1,0,127,0)==0);
+    assert(hits_mod_relative(128,0,127,0)==127);
+    struct hits_mod_delta table[24]={0};
+    struct voice v={0};
+    short sound[8], out[128];
+    memcpy(sound,kit[0],sizeof sound);
+    sound[HITS_PAD_LENGTH]=24575;
+    sound[HITS_PAD_LEVEL]=12000;
+    table[0].value[LENGTH]=16384;
+    table[0].value[LEVEL]=-16384;
+    hits_mod_publish_v2(2,table);
+    init(&v,0);
+    note_key(&v,sound,0,127);
+    render(&v,out,sound,0);
+    assert(v.end==hits_length_ticks(28671));
+    assert(sound[HITS_PAD_LENGTH]==24575 && sound[HITS_PAD_LEVEL]==12000);
+    end_block();
+    puts("PASS relative HITS range, endpoints and note-on length");
+}
+
 static void test_extended_targets(short params[PARAM_COUNT])
 {
     short settings[PARAM_COUNT];
@@ -492,18 +538,18 @@ static void test_page(short params[PARAM_COUNT])
     int edited;
     fluke_state &= ~(1u << 31);
     assert(!hits_mod_keyboard(&edited) && edited == -1);
-    selected = 0;
+    selected = 0; flux_check_providers();
     assert(!registered->page_turn(&visible, 1, 1));
     registered->page();
-    assert(!strcmp(text_slots[1], "needs hits"));
+    assert(!strcmp(text_slots[1], "needs hits / HITSMD"));
     registered->screen_draw(&screen, 0);
     assert(!svg_nodes[svg_index("fluxart")][0x50] && svg_nodes[svg_index("selectsound")][0x50]);
     /* HITS in the drum slot cannot serve a synth-slot FLUX instance. */
-    selected = 1;
+    selected = 1; flux_check_providers();
     visible.where = OPUS_FX_SYNTH;
     memset(text_slots, 0, sizeof text_slots);
     registered->page();
-    assert(!strcmp(text_slots[1], "needs hits"));
+    assert(!strcmp(text_slots[1], "needs hits / HITSMD"));
     assert(!text_slots[9][0] && !text_slots[18][0]);
     registered->screen_draw(&screen, 0);
     assert(!svg_nodes[svg_index("drumkeyboard")][0x50]);
@@ -523,7 +569,7 @@ static void test_page(short params[PARAM_COUNT])
     }
     visible.where = OPUS_FX_DRUM;
     visible.on = 1;
-    selected = 0;
+    selected = 0; flux_check_providers();
 }
 
 static void test_musical_rate(void)
@@ -534,7 +580,7 @@ static void test_musical_rate(void)
     active_lfo[slot] = 0;
     current_drum_pad = 0;
     fluke_state = 0;
-    selected = 1;
+    selected = 1; flux_check_providers();
     visible = (struct opus_page){.kind = OPUS_PAGE_LFO, .t = 4, .where = OPUS_FX_DRUM,
                                  .module = registered, .on = 1, .slot = slot,
                                  .par = params, .n = PARAM_COUNT};
@@ -607,7 +653,7 @@ static void test_companion_activity(short params[PARAM_COUNT])
     end_block();
     assert(!flux_active(2));
 
-    selected = 1;
+    selected = 1; flux_check_providers();
     visible = (struct opus_page){.kind = OPUS_PAGE_LFO, .t = 4, .where = OPUS_FX_DRUM,
                                  .module = registered, .on = 1, .slot = 2,
                                  .par = params, .n = PARAM_COUNT};
@@ -626,6 +672,9 @@ static void test_companion_activity(short params[PARAM_COUNT])
     assert(!strcmp(text_slots[23], "hold"));
     assert(registered->page_key(&visible, 0x3e, 1));
     assert(hits_fluke_hold_state() == 0);
+    fluke_state = 0; /* Accepted press must own its release after disable. */
+    assert(mod_key_event(0x3e,0) && !flux_hold_owner);
+    assert(!mod_key_event(0x3e,0));
 }
 
 static void test_direct_hits_selection(short params[PARAM_COUNT])
@@ -657,7 +706,7 @@ static void test_direct_hits_selection(short params[PARAM_COUNT])
 
 static void test_edit_pad_retarget(void)
 {
-    selected = 1;
+    selected = 1; flux_check_providers();
     fluke_state = (1u << 31) | (1u << 28);
     fluke_edited = 23;
     current_drum_pad = 0;  /* Simulate playback changing the OS pad. */
@@ -673,6 +722,15 @@ static void test_edit_pad_retarget(void)
     assert(engine.page_key(&page, 0x3b, 1));
     assert(current_drum_pad == 23 && mock_pad_params[0][4] == 0 &&
            mock_pad_params[23][4] != 0);
+    /* Native Hold shouldn't toggle twice or leak a release to another page. */
+    assert(engine.page_key(&page,0x3e,1));
+    assert(hits_fluke_hold_state()==1);
+    assert(engine.page_key(&page,0x3e,1)&&hits_fluke_hold_state()==1);
+    shifted=fn_held=1;fluke_state=0;
+    visible.kind=OPUS_PAGE_LFO;
+    assert(hits_keyboard(0x3e,0)&&!native_hold_owned);
+    assert(!hits_keyboard(0x3e,0));
+    shifted=fn_held=0;
 }
 
 static const struct hits_grip_link *grip_companion;
@@ -809,6 +867,69 @@ static void test_dynamic_stems(void)
     puts("PASS dynamic HITS: first-block audio, distinct pads, seventh ignored, subscriptions, reset, FLUKE handoff");
 }
 
+static unsigned direct_seen_mask;
+static struct drum_param_pair direct_seen[HITS_MOD_PADS];
+static int direct_model_seen=6;
+static int direct_model_query(int slot,int pad,int select){
+    assert(slot==2&&pad>=0&&pad<24);(void)select;return direct_model_seen;
+}
+static const char *direct_model_label(unsigned model,unsigned target){
+    static const char *const hat[]={"GAP","DEC","HPF","LPF","MTAL","","",""};
+    static const char *const bass[]={"PTCH","DEC","RAMP","HOLD","TICK","NOIS","DIRT","DIST"};
+    const char *const *labels=model==6?hat:bass;
+    if(target==LENGTH)return labels[1];
+    if(target==TIMBRE)return labels[model==6?4:2];
+    if(target==COLOR)return labels[model==6?2:5];
+    if(target>=TARGET_COUNT&&target<DRUM_TARGET_COUNT)return labels[target-TARGET_COUNT];
+    return "";
+}
+static void direct_mock_publish(int slot,unsigned mask,const struct drum_param_pair *pairs){
+    assert(slot==2);direct_seen_mask=mask;
+    for(unsigned i=0;i<HITS_MOD_PADS;i++)if(mask&(1u<<i))direct_seen[i]=pairs[i];
+}
+static void test_machine_targets(void){
+    static const struct drum_params_v1 p={DRUM_PARAMS_TAG,direct_model_query,direct_model_label,direct_mock_publish};
+    flux_hitsmd=flux_hits;flux_params_found=&p;flux_check_providers();assert(flux_params==&p);
+    short params[PARAM_COUNT];memcpy(params,defaults,sizeof params);
+    // Verify every new and old code and adjacent target preservation.
+    for(unsigned i=0;i<OSC_COUNT;i++)edit_target(params,i,i%DRUM_TARGET_COUNT);
+    for(unsigned i=0;i<OSC_COUNT;i++)assert(read_setting(params,i).target==i%DRUM_TARGET_COUNT);
+    for(unsigned i=0;i<OSC_COUNT;i++)edit_target(params,i,DRUM_TARGET_COUNT-1-i%DRUM_TARGET_COUNT);
+    for(unsigned i=0;i<OSC_COUNT;i++)assert(read_setting(params,i).target==DRUM_TARGET_COUNT-1-i%DRUM_TARGET_COUNT);
+    memcpy(params,defaults,sizeof params);
+    for(unsigned i=0;i<RATE_COUNT;i++){
+        unsigned expected=(unsigned)((4294967296ULL*64000)/(44100*4))/periods[i]<<2;
+        assert(lfo_phase_step(i)==expected);
+    }
+    struct clock_state clock={0};
+    struct opus_lfo lfo={.instrument=OPUS_FX_DRUM,.slot=2,.params=params,.state=&clock};
+    params[0]=WORD(63,31,SQUARE,LENGTH);edit_target(params,0,TARGET_COUNT+4);
+    params[1]=WORD(63,31,SQUARE,LEVEL);edit_target(params,1,TARGET_COUNT+1);
+    registered->tick(&lfo);
+    assert(direct_seen_mask==1&&direct_seen[0].target[0]==TARGET_COUNT+4&&direct_seen[0].target[1]==TARGET_COUNT+1);
+    assert(direct_seen[0].value[0]==32767&&direct_seen[0].value[1]==32767);
+    end_block();params[0]=defaults[0];params[1]=defaults[1];registered->tick(&lfo);assert(!direct_seen_mask);
+    /* Actual UI labels and selection skip the blank CH slots; B2 exposes DIST. */
+    visible=(struct opus_page){.kind=OPUS_PAGE_LFO,.t=4,.where=OPUS_FX_DRUM,.module=registered,.on=1,.slot=2,.par=params,.n=PARAM_COUNT};
+    fluke_state=0;current_drum_pad=0;active_lfo[2]=0;shifted=fn_held=0;
+    edit_target(params,0,TARGET_COUNT+4);
+    registered->page();assert(!strcmp(text_slots[16],"mtal")&&!strcmp(text_slots[4],"mtal"));
+    void *screen=svg_nodes;registered->screen_init(&screen);registered->screen_draw(&screen,0);
+    assert(!strcmp(native_target[0],"mtal")&&!strcmp(native_target[2],"mtal"));
+    assert(registered->page_turn(&visible,3,1));assert(read_setting(params,0).target==TARGET_COUNT+4);
+    for(unsigned m=6;m<=12;m+=6)for(unsigned t=0;t<DRUM_TARGET_COUNT;++t){
+        char label[16];flux_target_text(label,t,(int)m,0);
+        for(const char *q=label;*q;++q)assert(*q<'A'||*q>'Z');
+    }
+    direct_model_seen=12;
+    registered->page();assert(!strcmp(text_slots[16],"tick"));
+    assert(registered->page_turn(&visible,3,3));assert(read_setting(params,0).target==TARGET_COUNT+7);
+    registered->page();assert(!strcmp(text_slots[16],"dist"));
+    direct_model_seen=6;registered->page();assert(!strcmp(text_slots[16],"n/a"));
+    flux_hitsmd=0;flux_params_found=0;flux_check_providers();assert(!flux_params);
+    end_block();registered->tick(&lfo); /* new direct codes are inert with legacy HITS */
+    puts("PASS FLUX 60-word legacy/direct target packing, sparse LFO publication, phase steps, dynamic CH/B2 labels and target range");
+}
 int main(void)
 {
     struct opl_self self = {0};
@@ -816,6 +937,8 @@ int main(void)
     assert(hits_mod_init(&self) == -1 && !registered);
     art_error = 0;
     assert(hits_mod_init(&self) == 0);
+    static const struct drum_provider_v1 mock_provider={DRUM_PROVIDER_TAG,{hits_kick_peak,test_hits_is_selected,hits_fluke_hold_state,hits_fluke_hold_key,hits_connect_fluke},hits_mod_publish_v2,hits_mod_keyboard,hits_edit_key};
+    flux_hits=&mock_provider;flux_check_providers();
     assert(registered->nparams == 60 && !registered->trigger);
     short params[PARAM_COUNT];
     memcpy(params, registered->defaults, sizeof params);
@@ -824,6 +947,7 @@ int main(void)
     test_link_stems();
     test_dynamic_stems();
     test_transport(params);
+    test_relative_modulation();
     test_extended_targets(params);
     test_direct_hits_selection(params);
     static struct hits_fluke_link link = {
@@ -841,6 +965,7 @@ int main(void)
     test_companion_activity(params);
     test_edit_pad_retarget();
     test_grip_connection();
+    test_machine_targets();
     puts("PASS waveform, per-pad HITS audio, silent phase, bypass, slot isolation, controls and display state");
     return 0;
 }

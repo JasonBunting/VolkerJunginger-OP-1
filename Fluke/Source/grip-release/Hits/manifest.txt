@@ -2,7 +2,7 @@ opmod     1
 id        esc.hits
 name      Hits
 author    ESC_CODE
-version   1.5.0
+version 1.5.3
 core      2.57
 adds      engine hits
 adds      up to six numbered WAV pad models

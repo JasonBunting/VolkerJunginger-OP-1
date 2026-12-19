@@ -1,4 +1,4 @@
-# HITS 1.5.0 · Sample-Modelle
+# HITS 1.5.3 · Sample-Modelle
 
 Testbuild für den originalen OP-1 mit Firmware R246, gebaut mit dem OPUS SDK für Core 2.69.
 
@@ -7,7 +7,7 @@ Synthese und Samples sind Modelle desselben HITS-Kits. Der blaue Encoder wechsel
 ## Installieren und Samples laden
 
 1. Im OPUS-Menü den Entwicklermodus aktivieren. Den OP-1 mit Shift + COM, dann T3 in den Disk-Modus versetzen und die vorhandene `hits.opmod` in `mods` ersetzen.
-2. Den OP-1 auswerfen und neu starten. In der Mod-Liste prüfen, ob **Hits 1.2.2** geladen ist.
+2. Den OP-1 auswerfen und neu starten. In der Mod-Liste prüfen, ob **Hits 1.5.3** geladen ist.
 3. Wieder den Disk-Modus öffnen. HITS stellt dort `mods/hits` bereit. Kopiere bis zu sechs WAV-Dateien hinein, beispielsweise `01_Kick.wav`, `03_Metal.wav` und `06_Clap.wav`. Lücken sind möglich.
 4. Den OP-1 auswerfen und neu starten. In **Drum → Shift + T1** die Engine **HITS** wählen. Das gewünschte Pad auswählen und **Blau drücken**, bis der Sample-Name erscheint. Auf die Synthese-Modelle folgen die geladenen Samples in der Reihenfolge **01–06**. Freie Plätze werden übersprungen.
 5. Kits aus den Testversionen 1.1.0 und 1.1.1, die eine separat registrierte WAV-Engine voraussetzen, in HITS neu anlegen. Bestehende HITS-Synth-Kits behalten ihre Modellnummern.
@@ -40,3 +40,7 @@ Blackfin-Build, Manifest, das eingebettete SVG sowie HITS-/FLUX- und Sampler-Hos
 **Auf dem OP-1 offen:** Auswahl der sechs Sample-Modelle, Recall beim WAV-Austausch, native Darstellung und Worst-Case-CPU bei zwölf überlappenden Stimmen mit Drive, Filtern und sechs aktiven SYNC-Sends. Auch den bisherigen HITS-Synth mit einem gespeicherten Kit öffnen und gegenhören.
 
 Die vorhandene HITS-Synthese enthält MIT-lizenzierte Beiträge aus Braids von Emilie Gillet. Die Lizenzangaben stehen in den Quelldateien.
+
+## FLUX: relative Modulation (1.5.2)
+
+FLUX skaliert positive Auslenkungen auf den verbleibenden Weg vom Pad-Wert zum Maximum, negative auf den Weg zum Minimum. Die beiden LFOs werden vor dieser Skalierung addiert. Pitch bleibt bei ± einer Oktave. Synthese-Length und Sample-Length/Attack werden weiterhin beim Anschlag übernommen; Resample bleibt gestuft. Gespeicherte Pad-Werte und der unmodulierte Klang bleiben unverändert. Bereits gespeicherte FLUX-Modulationen können anders klingen.

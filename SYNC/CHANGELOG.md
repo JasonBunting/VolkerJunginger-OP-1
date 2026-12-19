@@ -1,5 +1,16 @@
 # SYNC and FX RACK changelog
 
+## SYNC 2.5.3 — 2026-12-19
+
+- Reduce Link Audio send overhead: skip unused drum stems when streaming the sum, avoid unnecessary copies for contiguous packet buffers, and gate diagnostics by panel visibility.
+- Improve sample-accurate timestamp accumulation and packet offsets; retain the existing wire format and 12-channel budget.
+- Maintain subscriber masks on channel removal and socket close; validate plugin statistics lengths before parsing.
+- Preserve pre/post drum sum, six individual outputs and existing clock/transport behavior.
+
+FX RACK remains at 1.5 and its module is unchanged.
+
+The 19 December 2026 release passed local Blackfin builds and host regression tests. Physical OP-1 acceptance of these exact patch builds is pending. The existing English manual is supplemented by the changelog.
+
 ## SYNC 2.5
 
 - Added six separate drum streams in **6 Outs**, with direct FLUKE lane

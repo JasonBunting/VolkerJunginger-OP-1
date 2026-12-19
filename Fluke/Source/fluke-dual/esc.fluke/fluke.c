@@ -71,7 +71,7 @@ static void halt(void *p)
 static int hits_cut_held;
 static int drum_edit_exit_key_held;
 static int companion_edit_pad = -1;
-static volatile int hits_linked;
+static volatile int hits_linked, hitsmd_linked, hits_engine_linked, flux_linked, grip_linked;
 
 static void leave_drum_edit(void)
 {
@@ -102,9 +102,9 @@ static void fluke_hits_select_pad(int pad)
 
 static void drum_cut(int *held, int pressed)
 {
-    *held = !!pressed;
-    if (pressed && !fw_shift_held() && drum_run.edit < 0)
+    if (pressed && !*held && !fw_shift_held() && drum_run.edit < 0)
         drum_run.jump_pending = 1;
+    *held = !!pressed;
 }
 
 static int fluke_hits_cut(int pressed)
@@ -119,7 +119,7 @@ static int fluke_hits_cut(int pressed)
 
 static int named_module(const char *name, const char *wanted);
 
-enum companion_page { COMPANION_NONE, COMPANION_HITS, COMPANION_FLUX };
+enum companion_page { COMPANION_NONE, COMPANION_HITS, COMPANION_FLUX, COMPANION_HITSMD };
 
 static enum companion_page drum_companion(const struct opus_page *page)
 {
@@ -129,6 +129,8 @@ static enum companion_page drum_companion(const struct opus_page *page)
         const struct opus_engine *engine = page->module;
         if (named_module(engine->name, "hits"))
             return COMPANION_HITS;
+        if (named_module(engine->name, "hitsmd"))
+            return COMPANION_HITSMD;
     }
     if (page->kind == OPUS_PAGE_LFO && page->t == 4) {
         const struct opus_lfo_type *lfo = page->module;
@@ -136,6 +138,13 @@ static enum companion_page drum_companion(const struct opus_page *page)
             return COMPANION_FLUX;
     }
     return COMPANION_NONE;
+}
+
+static int companion_connected(enum companion_page page){
+    if(page==COMPANION_HITSMD)return hitsmd_linked;
+    if(page==COMPANION_HITS)return hits_linked&&hits_engine_linked;
+    if(page==COMPANION_FLUX)return hits_linked&&flux_linked;
+    return 0;
 }
 
 static int down(void *p,int key,int shift){
@@ -155,7 +164,7 @@ static int down(void *p,int key,int shift){
   if (shifted) {
    /* The companion key callback already selected the pad. The stock drum
     * handler still receives it, while the FLUKE pattern keeps its lanes. */
-   if (hits_linked && companion != COMPANION_NONE)
+   if (companion != COMPANION_NONE && companion_connected(companion))
     return 0;
    if (!edited_key)
     drum_pick(key, entropy());
@@ -173,7 +182,7 @@ static int down(void *p,int key,int shift){
   companion_edit_pad = -1;
   if (leaving_edit)
    leave_drum_edit();
-  if(!leaving_edit&&drum_run.edit<0&&!drum_keyboard_transpose&&companion!=COMPANION_HITS)return 0;
+  if(!leaving_edit&&drum_run.edit<0&&!drum_keyboard_transpose&&companion!=COMPANION_HITS&&companion!=COMPANION_HITSMD)return 0;
   if(drum_run.edit<0){int ev[4];fw_make_midinote(ev,key,100);drum_run.transpose=ev[0]-60;}
   drum_run.held|=(int)bit;if(!drum_run.running)host_sync_start(1);return 1;
  }
@@ -340,16 +349,16 @@ static void chosen(int m,int on){
  if(mode_ok(m)){host_sync.selected[m]=!!on;host_sync.pending[m]=host_sync.auto_hold[m]=0;}
  if(m==1){
   int pad=companion_edit_pad;
-  if(hits_linked&&pad<0&&drum_run.edit>=0&&drum_run.edit<drums.count)
+  if((hits_linked||hitsmd_linked)&&pad<0&&drum_run.edit>=0&&drum_run.edit<drums.count)
    pad=drums.keys[drum_run.edit];
   if(!on)leave_drum_edit();
-  companion_edit_pad=hits_linked?pad:-1;
+  companion_edit_pad=(hits_linked||hitsmd_linked)?pad:-1;
   drum_fx_on=!!on;
   hits_cut_held=0;
   drum_stop();drum_run.latch=0;drum_recall_pending=0;
   if(on){
    drum_init(entropy());drum_notice=0;drum_notice_frames=0;
-   if(hits_linked&&pad>=0)fluke_hits_select_pad(pad);
+   if((hits_linked||hitsmd_linked)&&pad>=0)fluke_hits_select_pad(pad);
   }
   return;
  }
@@ -707,15 +716,15 @@ static int named_module(const char *name, const char *wanted)
 
 static void connect_visible_hits(void)
 {
-    if (hits_linked)
-        return;
     struct opus_page page;
     if (!opus_page_now(&page) || !page.module)
         return;
 
     int (*connect)(struct opus_page *, int, int) = 0;
     enum companion_page companion = drum_companion(&page);
-    if (companion == COMPANION_HITS) {
+    if (companion_connected(companion))
+        return;
+    if (companion == COMPANION_HITS || companion == COMPANION_HITSMD) {
         const struct opus_engine *engine = page.module;
         if (engine->size >= sizeof(*engine))
             connect = engine->page_key;
@@ -723,7 +732,7 @@ static void connect_visible_hits(void)
         const struct opus_lfo_type *lfo = page.module;
         if (lfo->size >= sizeof(*lfo))
             connect = lfo->page_key;
-    } else if (page.kind == OPUS_PAGE_EFFECT) {
+    } else if (page.kind == OPUS_PAGE_EFFECT && !(hits_linked && grip_linked)) {
         const struct opus_effect *effect = page.module;
         if (effect->size >= sizeof(*effect) && named_module(effect->name, "grip"))
             connect = effect->page_key;
@@ -739,8 +748,15 @@ static void connect_visible_hits(void)
         .cut = fluke_hits_cut,
     };
     page.inst = &link;
-    if (connect(&page, HITS_FLUKE_CONNECT_KEY, 0))
-        hits_linked = 1;
+    if (connect(&page, HITS_FLUKE_CONNECT_KEY, 0)) {
+        if (companion == COMPANION_HITSMD) hitsmd_linked = 1;
+        else {
+            hits_linked = 1;
+            if(companion==COMPANION_HITS)hits_engine_linked=1;
+            else if(companion==COMPANION_FLUX)flux_linked=1;
+            else if(page.kind==OPUS_PAGE_EFFECT)grip_linked=1;
+        }
+    }
 }
 
 int opl_init(struct opl_self *self){

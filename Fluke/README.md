@@ -6,10 +6,10 @@ Four Opus plugins for the **original Teenage Engineering OP-1**, firmware **246*
 
 | Device | Version | What it does |
 | --- | --- | --- |
-| FLUKE | 2.5.0 | Generative melody and six-lane drum sequencer with Ableton Link transport integration via SYNC |
-| HITS | 1.5.0 | 24 drum pads, 17 synthesis models and up to six user sample slots |
-| FLUX | 1.2.0 | Two independent free-running LFOs per HITS pad with millisecond and tempo-synced rates |
-| GRIP | 1.1.0 | Compressor for synth, drum and master FX with optional HITS kick sidechain on Drum |
+| FLUKE | 2.5.3 | Generative melody and six-lane drum sequencer with Ableton Link transport integration via SYNC |
+| HITS | 1.5.3 | 24 drum pads, 17 synthesis models and up to six user sample slots |
+| FLUX | 1.2.4 | Two independent free-running LFOs per HITS pad with millisecond and tempo-synced rates |
+| GRIP | 1.1.2 | Compressor for synth, drum and master FX with optional HITS kick sidechain on Drum |
 
 ## Install
 
@@ -25,12 +25,12 @@ Green sets the sample Resample mode. CLEAN preserves the source detail. HD, HIGH
 
 ## Play with Ableton Live
 
-With [SYNC 2.5](https://volkerjunginger.github.io/OP-1/sync.html) and Opus core 2.69 or newer, FLUKE can follow Link Start/Stop. Enable Drum Sends → 6 Outs in SYNC to stream the six FLUKE drum lanes with HITS or Drum Sampler to their own Link Audio channels. SYNC is a separate download.
+With [SYNC 2.5.3](https://volkerjunginger.github.io/OP-1/sync.html) and Opus core 2.69 or newer, FLUKE can follow Link Start/Stop. Enable Drum Sends → 6 Outs in SYNC to stream the six FLUKE drum lanes with HITS or Drum Sampler to their own Link Audio channels. SYNC is a separate download.
 
 ## Credits and verification
 
 Created and adapted for Opus by Volker Junginger / ESC_CODE. FLUKE and HITS draw on Mutable Instruments’ Marbles, Grids and Braids. See the [credits on the device page](https://volkerjunginger.github.io/OP-1/fluke.html#credits) and [source notices](Source/README.md).
 
-The release builds were reproduced byte for byte with the pinned Blackfin kits. See the [changelog](CHANGELOG.md) for the audit fixes. Screen images are desktop previews.
+The 19 December 2026 release passed local Blackfin builds and host regression tests. Physical OP-1 acceptance of these exact patch builds is pending. The existing English manual is supplemented by the changelog. See the [changelog](CHANGELOG.md) for the audit fixes. Screen images are desktop previews.
 
 [Original FLUKE 1.0.0 release](https://github.com/VolkerJunginger/OP-1/releases/tag/fluke-v1.0.0)

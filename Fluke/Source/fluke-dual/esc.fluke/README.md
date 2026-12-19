@@ -2,6 +2,10 @@
 
 For original OP-1 firmware 246 and Opus core 2.57 or newer. FLUKE supports encoder acceleration for continuous adjustments and optional Link Start/Stop via SYNC. Version 2.5.0 preserves the accumulated clock phase when a host tick repeats its position.
 
+## New in 2.5.1
+
+HITSMD 0.1.3 is recognized as a separate drum companion. Its orange push toggles the same FLUKE Drum Hold state as HITS. Existing HITS, FLUX and GRIP registration remains independent.
+
 ## New in 1.5.3
 
 Hold enabled by tape Autostart is now tied to tape transport. When tape playback/recording stops, the automatically held Melody or Drum sequence stops, Hold turns off and sounding notes are released. Recording-to-playback transitions do not stop it. A manually enabled Hold is not claimed by Autostart; toggling Hold off and back on explicitly makes it manual. Clock resets preserve whether Hold was automatic. Switching owners, reloading and changing Drum keyboard behavior clear stale automatic ownership.

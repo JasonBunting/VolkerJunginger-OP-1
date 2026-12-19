@@ -1,5 +1,27 @@
 # Changelog
 
+## FLUKE 2.5.3 · HITS 1.5.3 · FLUX 1.2.4 · GRIP 1.1.2 — 2026-12-19
+
+### FLUKE 2.5.3
+- Discover and select compatible drum companions, with explicit event ownership.
+- Prevent duplicate Split presses from rearming an already-consumed jump; preserve edited-lane note deletion and paired releases.
+
+### HITS 1.5.3
+- Apply modulation relative to the stored parameter, using available travel in each direction (pitch retains its span).
+- Make native Hold idempotent on repeated key-down and release the owned press even when the page, modifiers or FLUKE activity change.
+
+### FLUX 1.2.4
+- Learn parameter targets and labels from the selected compatible drum engine; avoid unsupported or misleading display glyphs.
+- Scale modulation relative to the base parameter, preserving existing preset target IDs.
+- Consume each accepted Hold release exactly once, including when a companion is disabled.
+
+### GRIP 1.1.2
+- Discover the active compatible drum provider; restrict kick sidechain controls to the drum FX slot.
+- Fix Hold release ownership across page or provider changes; avoid redundant discovery reads.
+- Compressor DSP is unchanged.
+
+The 19 December 2026 release passed local Blackfin builds and host regression tests. Physical OP-1 acceptance of these exact patch builds is pending. The existing English manual is supplemented by the changelog.
+
 ## FLUKE 2.5.0 · HITS 1.5.0 · FLUX 1.2.0 · GRIP 1.1.0
 
 ### FLUKE 2.5.0

@@ -155,5 +155,8 @@ int main(void)
     assert(effect.page_key(&shown, 0x3e, 1) && hold == 0);
     shifted = 1;
     assert(!effect.page_key(&shown, 0x3e, 1) && hold == 0);
+    hold=-1;shown.where=OPUS_FX_SYNTH;
+    assert(grip_key_event(0x3e,0)&&!grip_hold_owner);
+    assert(!grip_key_event(0x3e,0));
     puts("PASS GRIP white Kick SC, orange Hold, conditional labels and FLUKE connection");
 }

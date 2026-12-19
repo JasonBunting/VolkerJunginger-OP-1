@@ -2,6 +2,8 @@
 #include "op1fw.h"
 #include "tables.h"
 #include "../Hits/grip_link.h"
+#include "../Hits/mod_link.h"
+#include "../../shared/drum_discovery.h"
 
 enum { BLOCK = 64, UNITY_Q20 = 1 << 20 };
 
@@ -19,7 +21,10 @@ struct controls {
 static unsigned meter_clock;
 static volatile int sidechain_enabled;
 static volatile int hits_selected;
-static const struct hits_grip_link *volatile hits_link;
+static const struct hits_grip_link *volatile hits_link,*volatile kick_link;
+static const struct hits_grip_link *legacy_hits,*grip_hold_owner;
+static const struct drum_provider_v1 *grip_hits,*grip_hitsmd;
+static const struct hits_fluke_link *grip_fluke;
 static const int knees[] = { 6, 8, 12, 0, 2, 4 };
 static const int knee_scales[] = { 1365, 1024, 683, 0, 4096, 2048 };
 static const int ranges[] = { 32, 3, 6, 9, 12, 18, 24 };
@@ -140,8 +145,9 @@ void process(struct comp_state *state, short *left, short *right, const short *p
     /* About 5 ms of averaging at 44.1 kHz. */
     state->detector_power = (state->detector_power * 3 + block_power) >> 2;
     unsigned amplitude = rms_amplitude(state->detector_power) << 3;
-    if (!stereo && sidechain_enabled && hits_selected && opus_instrument_now() == OPUS_FX_DRUM)
-        amplitude = hits_link->kick_peak();
+    const struct hits_grip_link *link=kick_link;
+    if (!stereo && sidechain_enabled && link && opus_instrument_now() == OPUS_FX_DRUM)
+        amplitude = link->kick_peak();
     const int target = reduction_at(level_loss((int)amplitude), &p) << 10;
     int reduction = state->reduction;
     const int delta = target - reduction;
@@ -251,7 +257,11 @@ static void advance_clock(void)
 
 static void check_hits(void)
 {
-    hits_selected = hits_link && hits_link->selected();
+    drum_discover(&grip_hits,&grip_hitsmd);
+    const struct drum_provider_v1 *p=drum_selected(grip_hits,grip_hitsmd);
+    const struct hits_grip_link *link=p?&p->grip:legacy_hits;
+    if(link&&grip_fluke)link->connect_fluke(grip_fluke);
+    hits_link=link;kick_link=link&&link->selected()?link:0;hits_selected=!!kick_link;
 }
 
 static const struct opus_effect effect;
@@ -265,6 +275,13 @@ static int kick_sc_available(const struct opus_page *page, int hits)
     return page->where == OPUS_FX_DRUM && hits;
 }
 
+static int grip_key_event(int key,int pressed){
+    if(key!=0x3e||pressed||!grip_hold_owner)return 0;
+    const struct hits_grip_link *p=grip_hold_owner;
+    grip_hold_owner=0;
+    p->hold_key(0);
+    return 1;
+}
 static int page_key(struct opus_page *pg, int key, int pressed)
 {
     if (key == HITS_GRIP_CONNECT_KEY) {
@@ -274,20 +291,27 @@ static int page_key(struct opus_page *pg, int key, int pressed)
         if (!link->kick_peak || !link->selected || !link->hold_state ||
             !link->hold_key || !link->connect_fluke)
             return 0;
-        hits_link = link;
+        legacy_hits = link;
         check_hits();
         return 1;
     }
-    if (key == HITS_FLUKE_CONNECT_KEY)
-        return !pressed && pg->module == &effect && hits_link &&
-               hits_link->connect_fluke(pg->inst);
-    if (!hits_link)
+    if (key == HITS_FLUKE_CONNECT_KEY){
+        if(pressed||pg->module!=&effect||!pg->inst)return 0;
+        grip_fluke=pg->inst;return hits_link&&hits_link->connect_fluke(grip_fluke);
+    }
+    if(key==0x3e&&!pressed&&grip_hold_owner)return grip_key_event(key,pressed);
+    const struct hits_grip_link *link=hits_link;
+    if (!link)
         return 0;
     if (!pg->on || fw_shift_held() || opus_fn_held())
         return 0;
-    if (key == 0x3e)
-        return pg->where != OPUS_FX_SYNTH && hits_link->hold_key(pressed);
-    if (key != 0x3d || !kick_sc_available(pg, hits_link->selected()))
+    if (key == 0x3e){
+        if(pg->where==OPUS_FX_SYNTH||!pressed)return 0;
+        if(grip_hold_owner)return 1;
+        if(link->hold_key(1)){grip_hold_owner=link;return 1;}
+        return 0;
+    }
+    if (key != 0x3d || !kick_sc_available(pg, link->selected()))
         return 0;
     if (pressed)
         sidechain_enabled = !sidechain_enabled;
@@ -425,7 +449,8 @@ static void screen_draw(void *screen, int dt)
         native_text(owner, sidechain_enabled ? 17 : 18, 164, 128, 9,
                     sidechain_enabled ? OPUS_RGB(0xcdcdff) : OPUS_RGB(0x55556a),
                     "kick sc");
-    int hold = hits_link ? hits_link->hold_state() : -1;
+    const struct hits_grip_link *link=hits_link;
+    int hold = link ? link->hold_state() : -1;
     if (pg.where != OPUS_FX_SYNTH && hold >= 0)
         native_text(owner, 1, 242, 128, 9,
                     hold ? OPUS_RGB(0xff423f) : OPUS_RGB(0x661a19), "hold");
@@ -499,5 +524,6 @@ int opl_init(struct opl_self *self)
     fw_path_init(shape);
     opus_on_block_end(self, advance_clock);
     opus_on_main_pass(self, check_hits);
+    opus_on_key(self,grip_key_event);
     return 0;
 }

@@ -118,7 +118,7 @@ int opus_engine_add(struct opl_self *self, const struct opus_engine *e)
 }
 int opus_setting(struct opl_self *self, const char *name) { assert(self && name); return 0; }
 void opus_on_post_fx(struct opl_self *self, void (*fn)(int, short *)) { assert(self && fn); }
-void opus_on_main_pass(struct opl_self *self, void (*fn)(void)) { assert(self && fn); }
+
 
 int opus_flash_headroom(void) { return fail_headroom ? 0 : 1024 * 1024; }
 int opus_rename(const char *old_path, const char *new_path)
@@ -219,6 +219,40 @@ static void block(const struct opus_engine *e, struct voice *v, short pcm[128], 
     in_audio = 0;
     for (int i = 0; i < 128; i += 2) assert(pcm[i] == pcm[i+1]);
 }
+
+/* Independent semantic test; do not extend the immutable PCM scenario with
+ * additional blocks. The normal sanitizer host suite runs this test. */
+#ifndef P3_CAPTURE_H
+static void relative_sampler_test(const struct opus_engine *e)
+{
+    struct voice v={0};
+    short p[8], expected[8], modulated[128], manual[128];
+    memcpy(p,kit[4],sizeof p);
+    sample_defaults(p);
+    p[S_MODEL]=(short)model_value(MODEL_COUNT);
+    p[S_LENGTH]=24575; p[S_ATTACK]=16384; p[S_LEVEL]=24576;
+    p[S_QUALITY]=16384; p[S_PITCH]=p[S_DRIVE]=0;
+    p[S_CUTS]=(20<<6)|20;
+    memcpy(expected,p,sizeof p);
+    expected[S_LENGTH]=28671; expected[S_ATTACK]=8192; expected[S_LEVEL]=12288;
+    expected[S_QUALITY]=8192; expected[S_CUTS]=(10<<6)|42;
+    struct hits_mod_delta table[24]={0};
+    table[4].value[LENGTH]=16384; table[4].value[COLOR]=-16384;
+    table[4].value[LEVEL]=-16384; table[4].value[TIMBRE]=16384;
+    table[4].value[LOW_CUT]=16384; table[4].value[HIGH_CUT]=-16384;
+    end_block();
+    hits_mod_publish_v2(slot_number,table);
+    e->init(&v,0);fire(e,&v,p,127);block(e,&v,modulated,p,65536);
+    unsigned end=v.sample.end,attack=v.sample.attack;
+    end_block();
+    fire(e,&v,expected,127);block(e,&v,manual,expected,65536);
+    assert(end==v.sample.end && attack==v.sample.attack);
+    assert(!memcmp(modulated,manual,sizeof manual));
+    assert(p[S_LENGTH]==24575 && p[S_LEVEL]==24576);
+    end_block();
+    puts("PASS relative sampler controls equal manually adjusted patch PCM");
+}
+#endif
 
 static void audio_test(const struct opus_engine *e)
 {
@@ -481,6 +515,9 @@ int main(void)
     for (unsigned i = 0; i < 512; ++i)
         assert(sample_sources[0].pcm[i] == 5200 + (int)i);
     audio_test(registered_hits);
+#ifndef P3_CAPTURE_H
+    relative_sampler_test(registered_hits);
+#endif
     choke_test(registered_hits);
     page_test(registered_hits);
     mixed_pad_test(registered_hits);

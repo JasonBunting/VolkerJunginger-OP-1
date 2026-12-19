@@ -1,6 +1,9 @@
 #include "opus_plugin.h"
 #include "op1fw.h"
 #include "../Hits/mod_link.h"
+#include "../Hits/grip_link.h"
+#include "../../shared/drum_discovery.h"
+#include "../../shared/drum_params_discovery.h"
 #include "panel.h"
 
 enum {
@@ -76,9 +79,49 @@ static void flux_expire(void) { flux_speed.burst = 0; }
 static const struct opus_lfo_type type;
 static unsigned block_clock;
 static struct hits_mod_delta deltas[HITS_MOD_PADS];
+static struct drum_param_pair direct_deltas[HITS_MOD_PADS];
 /* FLUKE owns the edited pad. Only the A/B selection is local to FLUX. */
 static unsigned char active_lfo[8];
 
+static const struct drum_provider_v1 *flux_hits,*flux_hitsmd;
+static const struct drum_provider_v1 *volatile flux_provider;
+static const struct drum_params_v1 *volatile flux_params;
+static const struct drum_params_v1 *flux_params_found;
+static volatile unsigned model_cache;
+static const struct hits_fluke_link *flux_fluke;
+static const struct drum_provider_v1 *flux_hold_owner;
+static void flux_check_providers(void){
+    drum_discover(&flux_hits,&flux_hitsmd);
+    const struct drum_provider_v1 *p=drum_selected(flux_hits,flux_hitsmd);
+    if(p&&flux_fluke)p->grip.connect_fluke(flux_fluke);
+    if(flux_hitsmd&&!flux_params_found)drum_discover_params(&flux_params_found);
+    /* Publish the provider pair in one short interrupt-safe operation. */
+#ifdef __bfin__
+    unsigned irq;__asm__ volatile("cli %0;" : "=d"(irq) : : "memory");
+#endif
+    const struct drum_params_v1 *next=p&&p==flux_hitsmd?flux_params_found:0;
+    if(flux_params!=next)model_cache=0;
+    flux_provider=p;
+    flux_params=next;
+#ifdef __bfin__
+    __asm__ volatile("sti %0;" : : "d"(irq) : "memory");
+#endif
+}
+static int flux_selected(void){const struct drum_provider_v1 *p=flux_provider;return p&&p->grip.selected();}
+static int flux_hold_state(void){const struct drum_provider_v1 *p=flux_provider;return p?p->grip.hold_state():-1;}
+static unsigned flux_keys(int *pad){const struct drum_provider_v1 *p=flux_provider;*pad=-1;return p?p->keyboard(pad):0;}
+static int flux_connect(const struct hits_fluke_link *link){if(!link)return 0;flux_fluke=link;const struct drum_provider_v1 *p=flux_provider;return p&&p->grip.connect_fluke(link);}
+static int flux_hold(int pressed){
+    if(!pressed){
+        const struct drum_provider_v1 *p=flux_hold_owner;
+        flux_hold_owner=0;
+        if(!p)return 0;
+        p->grip.hold_key(0);
+        return 1;
+    }
+    if(flux_hold_owner)return 1;
+    const struct drum_provider_v1 *p=flux_provider;if(p&&p->grip.hold_key(1)){flux_hold_owner=p;return 1;}return 0;
+}
 static struct setting unpack(short value)
 {
     unsigned word = (unsigned short)value;
@@ -90,22 +133,27 @@ static struct setting unpack(short value)
                             (word >> 14) & 1u, sync};
 }
 
-static struct setting read_setting(const volatile short *params, unsigned index)
-{
-    struct setting setting = unpack(params[index]);
-    unsigned shift = 3 * (index % TARGETS_PER_WORD);
-    unsigned target = ((unsigned)params[OSC_COUNT + index / TARGETS_PER_WORD] >> shift) & 7u;
-    if (target)
-        setting.target = target - 1;
+static unsigned read_target(const volatile short *params,unsigned index,unsigned fallback){
+    unsigned shift=3*(index%TARGETS_PER_WORD);
+    unsigned word=(unsigned short)params[OSC_COUNT+index/TARGETS_PER_WORD];
+    unsigned high=12+index%TARGETS_PER_WORD;
+    unsigned target=((word>>shift)&7u)|(((word>>high)&1u)<<3);
+    return target?target-1:fallback;
+}
+static struct setting read_setting(const volatile short *params,unsigned index){
+    struct setting setting=unpack(params[index]);
+    setting.target=read_target(params,index,setting.target);
     return setting;
 }
 
 static void edit_target(volatile short *params, unsigned index, unsigned target)
 {
     /* Zero means use the target in the original FLUX 1.1 word. */
-    unsigned shift = 3 * (index % TARGETS_PER_WORD);
-    volatile short *word = &params[OSC_COUNT + index / TARGETS_PER_WORD];
-    *word = (short)(((unsigned short)*word & ~(7u << shift)) | ((target + 1) << shift));
+    if(target>=DRUM_TARGET_COUNT)return;
+    unsigned shift=3*(index%TARGETS_PER_WORD),high=12+index%TARGETS_PER_WORD;
+    volatile short *word=&params[OSC_COUNT+index/TARGETS_PER_WORD];
+    unsigned code=target+1;
+    *word=(short)(((unsigned short)*word&~((7u<<shift)|(1u<<high)))|((code&7u)<<shift)|((code>>3)<<high));
 }
 
 static int wave_value(unsigned wave, unsigned phase)
@@ -137,9 +185,18 @@ static int wave_value(unsigned wave, unsigned phase)
 
 static unsigned lfo_phase_step(unsigned rate)
 {
-    /* 2^32 * 64000 / (44100 * milliseconds). Scale before division. */
-    const unsigned scaled = (unsigned)((4294967296ULL * 64000) / (44100 * 4));
-    return (scaled / periods[rate]) << 2;
+    /* Exact original integer expression, precomputed outside the audio path. */
+    static const unsigned steps[RATE_COUNT]={
+    311652952u, 249322364u, 207768636u, 178087400u, 155826476u, 138512424u, 124661180u, 113328344u,
+    103884316u, 95893216u, 89043700u, 83107452u, 77913236u, 73330104u, 69256212u, 65611148u,
+    62330588u, 51942156u, 44521848u, 38956616u, 34628104u, 31165292u, 28332084u, 25971076u,
+    23973304u, 22260924u, 20776860u, 19478308u, 18332524u, 17314052u, 16402784u, 15582644u,
+    14840616u, 13851240u, 12985536u, 12221684u, 11542700u, 10935188u, 10388428u, 9589320u,
+    8904368u, 8310744u, 7791320u, 7333008u, 6925620u, 6561112u, 6233056u, 5666416u,
+    5194212u, 4617080u, 4155372u, 3777608u, 3462808u, 3116528u, 2710024u, 2397328u,
+    2077684u, 1780872u, 1558264u, 1312220u, 1133280u, 958932u, 779132u, 623304u,
+    };
+    return steps[rate];
 }
 
 static void advance_clock(void)
@@ -156,12 +213,14 @@ static void tick(struct opus_lfo *lfo)
     if (clock->started && clock->last_block == block_clock)
         return;
     unsigned elapsed = clock->started ? block_clock - clock->last_block : 1;
-    unsigned measured = 0, phases[DIV_COUNT];
+    unsigned measured=0,phases[DIV_COUNT],mask=0;
+    const struct drum_provider_v1 *p=flux_provider;
+    const struct drum_params_v1 *direct=flux_params;
     for (unsigned pad = 0; pad < HITS_MOD_PADS; ++pad) {
-        int offsets[TARGET_COUNT] = {0};
+        struct drum_param_pair pair={{0,0},{0,0}};
         for (unsigned index = 0; index < LFO_COUNT; ++index) {
             unsigned param = pad * LFO_COUNT + index;
-            struct setting setting = read_setting(lfo->params, param);
+            struct setting setting=unpack(lfo->params[param]);
             struct oscillator *osc = &clock->osc[param];
             if (setting.sync) {
                 unsigned bit = 1u << setting.rate;
@@ -177,21 +236,31 @@ static void tick(struct opus_lfo *lfo)
                     osc->step = lfo_phase_step(setting.rate);
                     osc->rate = (unsigned char)setting.rate;
                 }
-                osc->phase += (elapsed - 1) * step + osc->step;
+                osc->phase += elapsed==1?osc->step:(elapsed-1)*step+osc->step;
             }
-            if (setting.depth) {
-                int delta = wave_value(setting.wave, osc->phase) * (int)setting.depth / 31;
-                offsets[setting.target] += delta;
+            if(setting.depth&&p){
+                unsigned target=read_target(lfo->params,param,setting.target);
+                if(direct||target<TARGET_COUNT){
+                    pair.target[index]=(unsigned char)target;
+                    pair.value[index]=(short)(wave_value(setting.wave,osc->phase)*(int)setting.depth/31);
+                }
             }
         }
-        for (unsigned target = 0; target < TARGET_COUNT; ++target) {
-            int value = offsets[target];
-            deltas[pad].value[target] = (short)(value < -32767 ? -32767 : value > 32767 ? 32767 : value);
+        if(direct){
+            if(pair.value[0]||pair.value[1]){direct_deltas[pad]=pair;mask|=1u<<pad;}
+        }else if(p){
+            for(unsigned target=0;target<TARGET_COUNT;++target)deltas[pad].value[target]=0;
+            for(unsigned index=0;index<LFO_COUNT;++index)if(pair.value[index]){
+                unsigned target=pair.target[index];
+                int value=deltas[pad].value[target]+pair.value[index];
+                deltas[pad].value[target]=(short)(value < -32767 ? -32767 : value > 32767 ? 32767 : value);
+            }
         }
     }
-    clock->started = 1;
-    clock->last_block = block_clock;
-    hits_mod_publish_v2(lfo->slot, deltas);
+    clock->started=1;
+    clock->last_block=block_clock;
+    if(direct)direct->publish(lfo->slot,mask,direct_deltas);
+    else if(p)p->publish(lfo->slot,deltas);
 }
 
 static int apply(struct opus_lfo *lfo)
@@ -207,14 +276,21 @@ static int is_mod_page(const struct opus_page *page)
 {
     return page->kind == OPUS_PAGE_LFO && page->where == OPUS_FX_DRUM &&
            page->module == &type && page->on && (unsigned)page->slot < 8 &&
-           page->par && page->n >= PARAM_COUNT && hits_is_selected();
+           page->par && page->n >= PARAM_COUNT && flux_selected();
 }
 
+static int flux_model(int slot,int pad,int select);
 static int flux_keyboard(int key, int pressed)
 {
+    if(key==0x3e&&!pressed&&flux_hold_owner)return flux_hold(0);
     struct opus_page page;
     if (opus_page_now(&page) && is_mod_page(&page))
-        hits_edit_key(key, pressed);
+        {const struct drum_provider_v1 *p=flux_provider;
+         if(p)p->edit(key,pressed);
+         if(pressed&&fw_shift_held()&&!opus_fn_held()&&flux_params){
+             int pad;
+             if(flux_hold_state()>=0){flux_keys(&pad);if((unsigned)pad<HITS_MOD_PADS)flux_model(page.slot,pad,0);}
+         }}
     return 0; /* Preserve the OS drum-key selection and release. */
 }
 
@@ -227,10 +303,10 @@ static int current_hits_pad(void)
 
 static int control_pad(void)
 {
-    if (hits_fluke_hold_state() < 0)
+    if (flux_hold_state() < 0)
         return current_hits_pad();
     int pad;
-    hits_mod_keyboard(&pad);
+    flux_keys(&pad);
     return (unsigned)pad < HITS_MOD_PADS ? pad : -1;
 }
 
@@ -256,11 +332,12 @@ static unsigned nearest_rate(unsigned current, int sync)
 static int select_lfo(struct opus_page *page, int key, int pressed)
 {
     if (key == HITS_FLUKE_CONNECT_KEY)
-        return !pressed && page->module == &type && hits_connect_fluke(page->inst);
+        return !pressed && page->module == &type && flux_connect(page->inst);
+    if(key==0x3e&&!pressed&&flux_hold_owner)return flux_hold(0);
     if (fw_shift_held() || opus_fn_held() || !is_mod_page(page))
         return 0;
     if (key == 0x3e)
-        return hits_fluke_hold_key(pressed);
+        return flux_hold(pressed);
     if (key != 0x3b && key != 0x3c)
         return 0;
     int pad = pressed ? control_pad() : -1;
@@ -284,6 +361,58 @@ static unsigned turn_value(unsigned value, int detents, int max)
 {
     int next = (int)value + detents;
     return (unsigned)(next < 0 ? 0 : next > max ? max : next);
+}
+
+static int flux_model(int slot,int pad,int select){
+    const struct drum_params_v1 *p=flux_params;
+    if(!p||(unsigned)slot>=8||(unsigned)pad>=HITS_MOD_PADS)return -1;
+    unsigned key=((unsigned)slot<<5)|(unsigned)pad;
+    int model=p->model(slot,pad,select);
+    if(model>=0){model_cache=(key<<8)|((unsigned)model+1);return model;}
+    if(select){model_cache=0;return -1;}
+    unsigned cached=model_cache;
+    return (cached>>8)==key&&(cached&255u)?(int)(cached&255u)-1:-1;
+}
+static const char *flux_target_label(unsigned target,int model,int compact){
+    const struct drum_params_v1 *p=flux_params;
+    if(p&&model>=0){
+        const char *label=p->label((unsigned)model,target);
+        if(label&&*label)return label;
+        if(target>=TARGET_COUNT||target==LENGTH||target==TIMBRE||target==COLOR)return "n/a";
+    }
+    if(target>=TARGET_COUNT||(p&&(target==LENGTH||target==TIMBRE||target==COLOR)))return "n/a";
+    return compact?target_names[target]:waveform_target_names[target];
+}
+/* OP-1 native font: lowercase Latin IDs draw letters, uppercase IDs are icons.
+ * Normalize at the display boundary; keep provider labels and target IDs intact. */
+static void flux_target_text(char out[16],unsigned target,int model,int compact){
+    const char *label=flux_target_label(target,model,compact);
+    unsigned i=0;
+    for(;i<15&&label[i];++i){
+        char ch=label[i];
+        out[i]=(ch>='A'&&ch<='Z')?(char)(ch-'A'+'a'):ch;
+    }
+    out[i]=0;
+}
+static unsigned flux_target_turn(unsigned target,int detents,int model){
+    const struct drum_params_v1 *p=flux_params;
+    if(!p)return turn_value(target<TARGET_COUNT?target:0,detents,TARGET_COUNT-1);
+    /* New selections use only actual parameters and shared controls. A legacy
+     * alias is mapped to its named slot for navigating, but isn't rewritten
+     * until the encoder moves. */
+    unsigned choices[DRUM_TARGET_COUNT],count=0,pos=0;
+    for(unsigned t=0;t<DRUM_TARGET_COUNT;t++){
+        const char *name=model>=0?p->label((unsigned)model,t):0;
+        if(t!=LEVEL&&t!=PITCH&&t!=LOW_CUT&&t!=HIGH_CUT&&
+           !(t>=TARGET_COUNT&&name&&*name))continue;
+        if(t==target)pos=count;
+        else if(target==LENGTH||target==TIMBRE||target==COLOR){
+            const char *alias=model>=0?p->label((unsigned)model,target):0;
+            if(alias&&*alias&&name==alias)pos=count;
+        }
+        choices[count++]=t;
+    }
+    return choices[turn_value(pos,detents,(int)count-1)];
 }
 
 static int edit_lfo(struct opus_page *page, int encoder, int detents)
@@ -310,7 +439,8 @@ static int edit_lfo(struct opus_page *page, int encoder, int detents)
     case 2: setting.depth = turn_value(setting.depth, detents, 31); break;
     case 3: {
         unsigned target = read_setting(page->par, index).target;
-        edit_target(page->par, index, turn_value(target, detents, TARGET_COUNT - 1));
+        int model=flux_model(page->slot,pad,1);
+        if(detents&&(!flux_params||model>=0))edit_target(page->par,index,flux_target_turn(target,detents,model));
         return 1;
     }
     default: return 0;
@@ -553,11 +683,11 @@ static void draw(void *screen)
     if (!own_page || !page.on)
         return;
     int valid = is_mod_page(&page);
-    int needs_hits = page.where != OPUS_FX_DRUM || !hits_is_selected();
-    int hold = valid ? hits_fluke_hold_state() : -1;
+    int needs_hits = page.where != OPUS_FX_DRUM || !flux_selected();
+    int hold = valid ? flux_hold_state() : -1;
     int linked = hold >= 0;
     int pad = valid && !linked ? current_hits_pad() : -1;
-    unsigned lanes = linked ? hits_mod_keyboard(&pad) : 0;
+    unsigned lanes = linked ? flux_keys(&pad) : 0;
     if ((unsigned)pad >= HITS_MOD_PADS)
         pad = -1;
     void *raster = screen ? fw_screen_raster() : 0;
@@ -573,7 +703,7 @@ static void draw(void *screen)
     if (needs_hits) {
         if (!screen)
             opus_page_fill(29, 61, 291, 86, OPUS_RGB(0x000000));
-        flux_label(raster, 1, 78, 67, 11, FLUX_GREY, 0, "needs hits");
+        flux_label(raster, 1, 78, 67, 11, FLUX_GREY, 0, "needs hits / HITSMD");
     }
     if (!valid)
         return;
@@ -596,6 +726,7 @@ static void draw(void *screen)
         return;
     }
 
+    int model=flux_model(page.slot,pad,0);
     unsigned active = active_lfo[page.slot];
     int note = 53 + pad;
     char value[20];
@@ -614,17 +745,19 @@ static void draw(void *screen)
         }
         flux_label(raster, slot, 19, y - 6, 11, selected ? FLUX_RED : FLUX_GREY, 0,
                        index ? "b" : "a");
-        flux_label(raster, slot + 1, 252, y - 10, 9, selected ? FLUX_RED : colours[2], 0,
-                   waveform_target_names[setting.target]);
+        char target[16];
+        flux_target_text(target,setting.target,model,0);
+        flux_label(raster, slot + 1, 252, y - 10, 9, selected ? FLUX_RED : colours[2], 0,target);
     }
 
     struct setting setting = read_setting(page.par, (unsigned)pad * LFO_COUNT + active);
-    char rate[12], depth[12];
+    char rate[12], depth[12], target[16];
     if (!setting.sync)
         fw_snprintf(rate, sizeof rate, "%d", (int)periods[setting.rate]);
     fw_snprintf(depth, sizeof depth, "%d%%", (int)((setting.depth * 100 + 15) / 31));
+    flux_target_text(target,setting.target,model,1);
     const char *values[] = {waves[setting.wave], setting.sync ? division_names[setting.rate] : rate,
-                            depth, target_names[setting.target]};
+                            depth, target};
     for (int i = 0; i < 4; ++i) {
         flux_label(raster, 9 + i, 8 + i * 78, 93, 11,
                    colours[i], 0, headers[i]);
@@ -669,5 +802,6 @@ int opl_init(struct opl_self *self)
         return -1;
     opus_on_block_end(self, advance_clock);
     opus_on_key(self, flux_keyboard);
+    opus_on_main_pass(self,flux_check_providers);
     return 0;
 }

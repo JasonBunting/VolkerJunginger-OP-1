@@ -1,0 +1,16 @@
+{
+  "date": "2026-12-19",
+  "source_commit": "275076f3d5516163eacbcdfcb725478554b94374",
+  "host_suites_passed": 12,
+  "frozen_pcm_cases_passed": 20,
+  "scope": "Local multi-device audit; five modules published here. Repeat-build reproducibility and exact patch hardware acceptance not established.",
+  "modules": [
+    {
+      "id": "esc.sync",
+      "version": "2.5.3",
+      "sha256": "935c518d13414c4f333ecd37e622ef1db1d1a5e9121153e00ab3b4b5c422d5f7",
+      "hardware_status": "Audit/host/build verified; hardware acceptance of this new patch pending.",
+      "source_commit": "275076f3d5516163eacbcdfcb725478554b94374"
+    }
+  ]
+}

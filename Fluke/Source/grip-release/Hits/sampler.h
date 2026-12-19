@@ -97,7 +97,7 @@ static void sample_render(struct sample_voice *v, unsigned slot, short *out,
         const struct sample_source *src = &sample_sources[slot];
         const struct hits_mod_delta *mod = mod_for_pad((int)v->pad);
         if (!v->age) {
-            unsigned length = (unsigned)clamp(par[S_LENGTH] + mod_delta(mod, LENGTH), 0, 32767);
+            unsigned length = (unsigned)hits_mod_relative(par[S_LENGTH],0,32767,mod_delta(mod,LENGTH));
             unsigned frames = (src->frames * (length + 1u)) >> 15;
             if (!frames) frames = 1;
             v->end = frames << SAMPLE_FRAC;
@@ -105,18 +105,18 @@ static void sample_render(struct sample_voice *v, unsigned slot, short *out,
             unsigned fade_frames = (frames * (32767u - length)) >> 15;
             v->decay_start = (frames - fade_frames) << SAMPLE_FRAC;
             v->decay_recip = fade_frames ? (1u << 24) / fade_frames : 0;
-            unsigned attack = (unsigned)clamp(par[S_ATTACK] + mod_delta(mod, COLOR), 0, 32767);
+            unsigned attack = (unsigned)hits_mod_relative(par[S_ATTACK],0,32767,mod_delta(mod,COLOR));
             v->attack = attack * 4410u >> 15;
             v->attack_step = v->attack ? 65536u / v->attack : 0;
         }
         unsigned step = sample_step(src, par[S_PITCH] + (mod_delta(mod, PITCH) * 6144 >> 15),
                                     pitch ? *pitch : 65536u);
-        unsigned quality = sample_quality_index(par[S_QUALITY] - mod_delta(mod, TIMBRE));
+        unsigned quality = sample_quality_index(hits_mod_relative(par[S_QUALITY],0,32767,-mod_delta(mod,TIMBRE)));
         unsigned rate = sample_rates[quality];
         int drive = sample_gain[sample_drive(par[S_DRIVE])];
-        int level = (clamp(par[S_LEVEL] + mod_delta(mod, LEVEL), 0, 32767) * (v->velocity + 1)) >> 7;
-        unsigned low = (unsigned)clamp((int)filter_position(par[S_CUTS], 1) + mod_delta(mod, LOW_CUT) * 63 / 32767, 0, 63);
-        unsigned high = (unsigned)clamp((int)filter_position(par[S_CUTS], 0) + mod_delta(mod, HIGH_CUT) * 63 / 32767, 0, 63);
+        int level = (hits_mod_relative(par[S_LEVEL],0,32767,mod_delta(mod,LEVEL)) * (v->velocity + 1)) >> 7;
+        unsigned low = (unsigned)hits_mod_relative((int)filter_position(par[S_CUTS],1),0,63,mod_delta(mod,LOW_CUT));
+        unsigned high = (unsigned)hits_mod_relative((int)filter_position(par[S_CUTS],0),0,63,mod_delta(mod,HIGH_CUT));
         int hp = sample_low_alpha[low], lp = sample_high_alpha[high];
         unsigned left = v->end - v->pos;
         unsigned remaining = left > (SAMPLE_BLOCK + SAMPLE_FADE) * step ? SAMPLE_BLOCK + SAMPLE_FADE

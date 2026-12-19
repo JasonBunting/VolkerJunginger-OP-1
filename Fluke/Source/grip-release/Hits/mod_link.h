@@ -11,6 +11,24 @@ struct hits_mod_delta {
     short value[TARGET_COUNT];
 };
 
+/* FLUX has already scaled and summed signed Q15 LFO contributions.
+ * Use TILT's directional headroom rule, rounding the final fixed-point step.
+ * Both full-scale peaks reach the corresponding endpoint exactly.
+ * The ranges used here are at most 32767: no division or 64-bit arithmetic. */
+static inline int hits_mod_relative(int base,int minimum,int maximum,int delta)
+{
+    if(base<minimum)base=minimum;
+    if(base>maximum)base=maximum;
+    if(!delta)return base;
+    unsigned magnitude;
+    if(delta>=32767||delta<=-32767)magnitude=32768u;
+    else magnitude=(unsigned)(delta<0?-delta:delta);
+    unsigned travel=(unsigned)(delta<0?base-minimum:maximum-base);
+    int offset=(int)((travel*magnitude+16384u)>>15);
+    return delta<0?base-offset:base+offset;
+}
+
+
 /* Audio interrupt. The table is valid through the end of this block. */
 void hits_mod_publish_v2(int slot, const struct hits_mod_delta pads[HITS_MOD_PADS]);
 

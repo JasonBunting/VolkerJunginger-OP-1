@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-19",
+  "source_commit": "275076f3d5516163eacbcdfcb725478554b94374",
+  "host_suites_passed": 12,
+  "frozen_pcm_cases_passed": 20,
+  "scope": "Local multi-device audit; five modules published here. Repeat-build reproducibility and exact patch hardware acceptance not established.",
+  "modules": [
+    {
+      "id": "esc.fluke",
+      "version": "2.5.3",
+      "sha256": "b93438ab15777e0fddd5814730cc71613b5dc7a22b13f13c38ef262f19434fc4",
+      "hardware_status": "Audit/host/build verified; hardware acceptance of this new patch pending.",
+      "source_commit": "275076f3d5516163eacbcdfcb725478554b94374"
+    },
+    {
+      "id": "esc.hits",
+      "version": "1.5.3",
+      "sha256": "ce75e4d6c86dcddb632b37e1143fef6bbb6e09b5293a99b72a0313b45f3d5627",
+      "hardware_status": "Audit/host/build verified; hardware acceptance of this new patch pending.",
+      "source_commit": "275076f3d5516163eacbcdfcb725478554b94374"
+    },
+    {
+      "id": "esc.flux",
+      "version": "1.2.4",
+      "sha256": "808d9d2b30b366dc82365417739409443da80e17399cd3a5bf97a7a8a67422c7",
+      "hardware_status": "Audit/host/build verified; hardware acceptance of this new patch pending.",
+      "source_commit": "275076f3d5516163eacbcdfcb725478554b94374"
+    },
+    {
+      "id": "esc.grip",
+      "version": "1.1.2",
+      "sha256": "e93d6e27aafd87a1f9a16445d338c73305d5bb8ff575532af9bfcdf428d1720c",
+      "hardware_status": "Audit/host/build verified; hardware acceptance of this new patch pending.",
+      "source_commit": "275076f3d5516163eacbcdfcb725478554b94374"
+    }
+  ]
+}

@@ -32,6 +32,7 @@
 #include "envelope.h"
 #include "mod_link.h"
 #include "grip_link.h"
+#include "../../shared/drum_provider.h"
 #include "../../shared/hits_stems.h"
 
 #define LEARN_ACTIVE (1u << 31)
@@ -604,7 +605,7 @@ static void render(void *state, short *out, const short *par, const unsigned *pi
     // Sample modulated Length at the first block of each hit.
     // Later blocks keep the same end and fade even if the LFO moves on.
     if (!v->age) {
-        int length = clamp(par[HITS_PAD_LENGTH] + mod_delta(mod, LENGTH), 0, 32767);
+        int length = hits_mod_relative(par[HITS_PAD_LENGTH],0,32767,mod_delta(mod,LENGTH));
         v->end = hits_length_ticks((unsigned)length);
         v->fall = (1u << 24) / v->end + 1;
     }
@@ -612,12 +613,12 @@ static void render(void *state, short *out, const short *par, const unsigned *pi
     if (ratio > 524288)
         ratio = 524288;
     int note = 60*512 + clamp(par[0] + (mod_delta(mod, PITCH) * 6144 >> 15), -24320, 24832);
-    int timbre = clamp(par[1] + mod_delta(mod, TIMBRE), 0, 32767);
-    int color = clamp(par[2] + mod_delta(mod, COLOR), 0, 32767);
-    int pad_level = clamp(par[HITS_PAD_LEVEL] + mod_delta(mod, LEVEL), 0, 32767);
+    int timbre = hits_mod_relative(par[1],0,32767,mod_delta(mod,TIMBRE));
+    int color = hits_mod_relative(par[2],0,32767,mod_delta(mod,COLOR));
+    int pad_level = hits_mod_relative(par[HITS_PAD_LEVEL],0,32767,mod_delta(mod,LEVEL));
     int level = pad_level * v->velocity >> 7;
-    int low_cut = clamp((int)filter_position(par[7], 1) + mod_delta(mod, LOW_CUT) * 63 / 32767, 0, 63);
-    int high_cut = clamp((int)filter_position(par[7], 0) + mod_delta(mod, HIGH_CUT) * 63 / 32767, 0, 63);
+    int low_cut = hits_mod_relative((int)filter_position(par[7],1),0,63,mod_delta(mod,LOW_CUT));
+    int high_cut = hits_mod_relative((int)filter_position(par[7],0),0,63,mod_delta(mod,HIGH_CUT));
     int hp = cutoff_alpha[filter_index((unsigned)low_cut, 1)];
     int lp = cutoff_alpha[filter_index((unsigned)high_cut, 0)];
     int extra = extra_value(par[5]);
@@ -857,8 +858,25 @@ static void connect_visible_grip(void)
     connected = effect->page_key(&page, HITS_GRIP_CONNECT_KEY, 0);
 }
 
+static int native_hold_owned;
+static int native_hold(int pressed)
+{
+    if (!pressed) {
+        if (!native_hold_owned) return 0;
+        native_hold_owned = 0;
+        if (fluke_link) fluke_link->hold(0);
+        return 1;
+    }
+    if (native_hold_owned) return 1;
+    if (fw_shift_held() || opus_fn_held()) return 0;
+    native_hold_owned = !!hits_fluke_hold_key(1);
+    return native_hold_owned;
+}
+
 static int hits_keyboard(int key, int pressed)
 {
+    if (key == 0x3e && !pressed && native_hold_owned)
+        return native_hold(0);
     if (pressed)
         connect_visible_grip();
     struct opus_page page;
@@ -894,9 +912,9 @@ static int page_key(struct opus_page *pg, int key, int pressed)
     if (key == 0x0c && pg->kind == OPUS_PAGE_DRUM && pg->t == 1 &&
         !opus_fn_held())
         return fluke_link ? fluke_link->cut(pressed) : 0;
-    if (key == 0x3e && pg->kind == OPUS_PAGE_DRUM && pg->t == 1 &&
-        !fw_shift_held() && !opus_fn_held())
-        return hits_fluke_hold_key(pressed);
+    if (key == 0x3e)
+        return (native_hold_owned || (pg->module == &engine && pg->where == OPUS_FX_DRUM && is_drum_t1(pg)))
+               ? native_hold(pressed) : 0;
     if (!is_drum_t1(pg) || fw_shift_held() || opus_fn_held() ||
         (key != 0x3b && key != 0x3c && key != 0x3d))
         return 0;
@@ -1044,6 +1062,11 @@ unsigned hits_mod_keyboard(int *edited)
     unsigned state = companion_keys(edited);
     return fluke_active(state) ? state & 0xffffffu : 0;
 }
+
+static const volatile struct drum_provider_v1 drum_provider __attribute__((used))={
+    DRUM_PROVIDER_TAG,{hits_kick_peak,hits_is_selected,hits_fluke_hold_state,hits_fluke_hold_key,hits_connect_fluke},
+    hits_mod_publish_v2,hits_mod_keyboard,hits_edit_key
+};
 
 static void show_key(void *node, int visible)
 {

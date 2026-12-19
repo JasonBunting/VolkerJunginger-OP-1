@@ -8,6 +8,7 @@ enum { HITS_STEMS = 6, HITS_STEM_FRAMES = 64, HITS_STEM_PAD_BITS = 5, HITS_STEM_
 #define FLUKE_STEM_ROUTE_TAG "esc.fluke.tx.v3"
 #define FLUKE_STEM_ACTIVE (1u << 31)
 #define HITS_STEMS_TAG "esc.hits.tx.v2"
+#define HITSMD_STEMS_TAG "esc.hitsmd.t.v1"
 #define HITS_LEARN_TAG "esc.hits.map.v1"
 #define HITS_STEM_DYNAMIC (1u << (HITS_STEMS * HITS_STEM_PAD_BITS))
 enum hits_drum_tx {
@@ -26,6 +27,13 @@ struct hits_stems_v2 {
     char tag[16];
     int (*selected)(void);
     void (*block)(unsigned mask, unsigned pads, short *out);
+};
+/* Optional second provider. block returns true only when it supplied the
+ * requested lanes; when false it does not touch the output. NULL drains. */
+struct hitsmd_stems_v1 {
+    char tag[16];
+    int (*block)(unsigned mask, unsigned pads, short *out);
+    void (*enable)(int);
 };
 /* This capability adds HITS_STEM_DYNAMIC as a pads argument to v2 block. */
 struct hits_learn_v1 {

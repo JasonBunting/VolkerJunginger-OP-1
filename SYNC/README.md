@@ -1,18 +1,18 @@
-# SYNC 2.5 and FX RACK 1.5
+# SYNC 2.5.3 and FX RACK 1.5
 
 Connect the original OP-1 to Ableton Live over USB. SYNC provides MIDI,
 Link and Pulse clock plus bidirectional Link Audio. FX RACK processes a
 physical input, a Tape track or a Link Audio return through the OP-1’s
 synth effects.
 
-[Download both devices and manual (ZIP)](https://raw.githubusercontent.com/VolkerJunginger/OP-1/main/SYNC/SYNC-2.5-FXRACK-1.5.zip) ·
+[Download both devices and manual (ZIP)](https://raw.githubusercontent.com/VolkerJunginger/OP-1/main/SYNC/SYNC-2.5.3-FXRACK-1.5.zip) ·
 [English manual (PDF)](https://raw.githubusercontent.com/VolkerJunginger/OP-1/main/SYNC/SYNC-2.5-FXRACK-1.5-Manual-EN.pdf) ·
 [Changelog](CHANGELOG.md) ·
 [Device page](https://volkerjunginger.github.io/OP-1/sync.html)
 
 | Device | Version | Requirements |
 | --- | --- | --- |
-| SYNC | 2.5 | Original OP-1, firmware 246, OPUS Core 2.69 or newer |
+| SYNC | 2.5.3 | Original OP-1, firmware 246, OPUS Core 2.69 or newer |
 | FX RACK | 1.5 | Original OP-1, firmware 246, OPUS Core 2.69 or newer |
 
 ## Installation
@@ -32,7 +32,7 @@ the mods folder. Eject, restart and enable the devices in OPUS.
   1–6 with HITS or Drum Sampler. With another sequencer, SYNC learns the
   first six distinct pads played. Press **Shift + Drum** to clear that map.
 - Enable **Follow Start / Stop** in SYNC and **Link Start/Stop** in a
-  compatible FLUKE, such as FLUKE 2.5.0. Start Live to start Tape and FLUKE
+  compatible FLUKE, such as FLUKE 2.5.3. Start Live to start Tape and FLUKE
   on the first eligible Link downbeat. Live Stop releases FLUKE’s Hold
   and active notes. Play and Stop on the OP-1 control the local player.
 - Receive a selected Live stream in **Tape/Sampler**, **FX RACK**,
@@ -59,5 +59,9 @@ Developed by Volker Junginger / ESC_CODE. Thanks to LizardMan and the
 OPUS contributors. SYNC incorporates Pulse Sync, Ableton Link and lwIP.
 See the [license](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md).
 
-[SYNC 2.5 source](SYNC-2.5-Source.zip) ·
+[SYNC 2.5.3 source](SYNC-2.5.3-Source.zip) ·
 [FX RACK 1.5 source](FXRACK-1.5-Source.zip)
+
+## Release verification
+
+The 19 December 2026 release passed local Blackfin builds and host regression tests. Physical OP-1 acceptance of these exact patch builds is pending. The existing English manual is supplemented by the changelog.
