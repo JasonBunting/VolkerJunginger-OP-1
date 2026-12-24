@@ -1,0 +1,21 @@
+{
+  "device": "HITSMD",
+  "version": "1.0.0",
+  "source_commit": "73418cc97e158160abb5d9a04f024f009ea26281",
+  "build_success": true,
+  "checks": {
+    "binary_reproducibility": 0,
+    "build-1": 0,
+    "build-2": 0,
+    "local_preflight": 0,
+    "registry": 0,
+    "toolchain": 0
+  },
+  "reproducibility": "byte-identical two builds",
+  "module_sha256": "0c652d2636f065f11f9937ac10fa7fe5cdebc125d844c293ff534be7f86ec243",
+  "manual_sha256": "4e90a7dea6ab1196ba8bfb214577d8416006df5660f30ac6609bedc2497f345c",
+  "zip_sha256": "35ed395dd2deef0a3ff976f4b8a06f182e42e5fee5eb8304ba0b600482ea60b5",
+  "host_regression": "passed (native, UI and companion tests)",
+  "physical_acceptance": "pending for exact binary",
+  "sync_2.5.3": "unchanged; local module byte-identical to public GitHub blob"
+}

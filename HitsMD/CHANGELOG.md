@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0 — 2026-12-24
+
+- Official 1.0.0 release version of the 0.1.16 build. No DSP, controls, plugin ID, preset state or companion interface changes.
+- Rebuilt with the pinned OPUS Core 2.69 kit; HITSMD host regression and two identical Blackfin builds passed. Exact-build physical acceptance remains pending.
+- Updated manual, install ZIP, documentation and download links. SYNC 2.5.3 and the FLUKE devices remain unchanged.
+
 ## 0.1.16 — 2026-12-24
 
 - Initial public HITSMD release: 33 synthesis models, 24 pads, six shared DSP voices.

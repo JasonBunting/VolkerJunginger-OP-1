@@ -26,11 +26,11 @@ With SYNC 2.5.3, FLUKE can follow Link Start/Stop and send its six drum lanes to
 
 [Device page](https://volkerjunginger.github.io/OP-1/fluke.html) · [Download all four](docs/downloads/op1-devices.zip) · [English manual](docs/manuals/FLUKE-2.6.9-Manual-EN.pdf) · [HITS Sample Converter](https://volkerjunginger.github.io/OP-1/HITS-Sample-Converter.html) · [Changelog](Fluke/CHANGELOG.md) · [Installation](Fluke/README.md)
 
-## HITSMD 0.1.16
+## HITSMD 1.0.0
 
 33 drum synthesis models, 24 pads and six shared voices on the original OP-1. Requires OPUS Core 2.69. Separate installation; integrates with FLUKE, FLUX, GRIP and SYNC.
 
-[Device page](https://volkerjunginger.github.io/OP-1/hitsmd.html) · [Download ZIP](docs/downloads/HITSMD-0.1.16.zip) · [English manual](docs/manuals/HITSMD-Manual-EN.pdf) · [Changelog](HitsMD/CHANGELOG.md) · [Installation](HitsMD/README.md)
+[Device page](https://volkerjunginger.github.io/OP-1/hitsmd.html) · [Download ZIP](docs/downloads/HITSMD-1.0.0.zip) · [English manual](docs/manuals/HITSMD-Manual-EN.pdf) · [Changelog](HitsMD/CHANGELOG.md) · [Installation](HitsMD/README.md)
 
 ## ESC Delay Trio 1.1.0
 

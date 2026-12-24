@@ -1,8 +1,8 @@
-# HITSMD 0.1.16
+# HITSMD 1.0.0
 
 A 33-model drum synthesizer for the original OP-1, created by Volker Junginger / ESC_CODE. 24 pads, up to six simultaneous voices, model-specific parameters, choke groups and SRR. Requires firmware 246 and OPUS Core 2.69 or newer.
 
-[Device page](https://volkerjunginger.github.io/OP-1/hitsmd.html) · [Installation ZIP](../docs/downloads/HITSMD-0.1.16.zip) · [English manual (PDF)](../docs/manuals/HITSMD-Manual-EN.pdf) · [Changelog](CHANGELOG.md)
+[Device page](https://volkerjunginger.github.io/OP-1/hitsmd.html) · [Installation ZIP](../docs/downloads/HITSMD-1.0.0.zip) · [English manual (PDF)](../docs/manuals/HITSMD-Manual-EN.pdf) · [Changelog](CHANGELOG.md)
 
 ## Install
 
@@ -16,4 +16,4 @@ The drum synthesis models are adapted from [MNMD](https://github.com/mmockett/OP
 
 ## Verification
 
-23 host suites, 94 PCM checks, 19 UI checks and identical clean Blackfin builds were recorded for the release candidate. Hardware testing of the exact 0.1.16 module is pending; stable six-voice drum-sum streaming was confirmed by the user on 0.1.13.
+Version 1.0.0 promotes 0.1.16 without changing DSP, controls, IDs or companion interfaces. HITSMD host, native UI and companion regression tests passed, and two independent Blackfin builds were byte-identical. The preceding 0.1.16 release candidate also passed 23 host suites, 94 PCM checks and 19 UI checks. Hardware testing of the exact 1.0.0 module is pending; stable six-voice drum-sum streaming was confirmed by the user on 0.1.13.

@@ -1,4 +1,6 @@
-# HITSMD 0.1.16 — original OP-1 / OPUS hardware test candidate
+# HITSMD 1.0.0 — original OP-1 / OPUS
+
+Version 1.0.0 is the public release version of 0.1.16. No DSP, controls, compatibility or state behavior has changed. Physical verification of this exact binary is pending.
 
 The preceding 0.1.4 version was built and decoded for BF524 using the official OPUS 2.69 kit with GCC 13.3.0 (C/C++17). Version 0.1.5 was built and decoded locally; 0.1.6 improves the DSP and maps the HITS panel layout to HITSMD. The user confirmed stable six-voice drum-sum streaming on 0.1.13 with SYNC 2.5.2. Hardware verification of the Cut/state fix in the new version is pending. See the historical BUILD-REPORT.md.
 
