@@ -8,6 +8,16 @@ static const int hi[PARAMS]={9,16,16,11,13,100,16,3,4,5,1,16,9};
 static const int defaults[PARAMS]={1,14,16,0,2,0,0,1,0,1,0,14,2};
 /* Musical divisions at 96 ticks per quarter. */
 static const int rate_ticks[14]={12,16,24,32,48,64,72,96,120,128,144,192,288,384};
+/* The loop clock uses the Rate captured at REC arm. All musical divisions
+ * are multiples of four ticks; each original step holds up to 96 subslots. */
+#define CAPTURE_EARLY_TICKS 12
+#define CAPTURE_UNIT 4
+#define CAPTURE_SLOTS 96
+static int capture_quantized(int pos,int quantum,int total){
+ int lower=pos/quantum*quantum,upper=lower+quantum;
+ if(upper>total)upper=total;
+ return pos-lower<upper-pos?lower:upper;
+}
 static const char *const rate_names[14]={"1/32","1/24","1/16","1/12","1/8","1/6","3/16","1/4","5/16","1/3","3/8","1/2","3/4","1"};
 typedef struct {
  uint32_t seed;
@@ -16,6 +26,8 @@ typedef struct {
  signed char phrase[10][16];
  unsigned visible_mask;
  int first_note;
+ unsigned char take, take_none, recorded_pitch[16], reserved[2]; /* [0] take Rate+1, [1] LOCK */
+ unsigned char sub_pitch[16][CAPTURE_SLOTS]; /* zero=rest, otherwise MIDI pitch+1 */
 } Pattern;
 typedef struct {int pitch,velocity;} Step;
 static int bounded(int x,int a,int b){return x<a?a:x>b?b:x;}
@@ -77,19 +89,41 @@ static int raw_interval(int raw,int range){
  return raw%12+12*(raw*octaves/25)+(range<0?12*range:0);
 }
 #include "global_key.h"
+/* Snap upwards, without the generated melody's Range restriction. */
+static int take_quantize(int pitch,int tonic,int scale){
+ pitch=bounded(pitch,0,127);
+ for(int n=pitch;n<=127&&n<pitch+12;n++)if(key_scale_allows(tonic,scale,n))return n;
+ for(int n=pitch-1;n>=0&&n>pitch-12;n--)if(key_scale_allows(tonic,scale,n))return n;
+ return pitch;
+}
+static int melody_period(const Pattern *b){return rate_ticks[b->take&&b->reserved[0]?b->reserved[0]-1:b->p[RATE]];}
+static int melody_sub_take(const Pattern *b){return b->take&&b->reserved[0];}
+static Step take_pitch(const Pattern *b,int pitch){
+ int tonic=global_key_tonic();
+ if(pitch<0||pitch>127)return (Step){0,0};
+ if(tonic>=0||!b->take_none)pitch=take_quantize(pitch,tonic>=0?tonic:b->p[ROOT],b->p[SCALE]);
+ return (Step){pitch,100};
+}
+static Step melody_sub_step(const Pattern *b,int index,int offset){
+ if(offset<0||offset>=melody_period(b)||offset%CAPTURE_UNIT)return (Step){0,0};
+ return take_pitch(b,(int)b->sub_pitch[visible_note(b,index)][offset/CAPTURE_UNIT]-1);
+}
 static Step get_step(const Pattern *b,int index,int transpose){
  int i=visible_note(b,index),base=12*(b->p[REGISTER]+1)+b->p[ROOT];
+ if(b->take){
+  return take_pitch(b,b->recorded_pitch[i]);
+ }
  Step result={global_quantize(b,base+b->phrase[b->p[TYPE]][i]+transpose),note_on_grid(b,index)?100:0};
  return result;
 }
 #include "phrase_rules.h"
-static void initialise(Pattern *b,uint32_t seed){b->seed=seed;b->visible_mask=0xffffu;b->first_note=0;for(int i=0;i<PARAMS;i++)b->p[i]=defaults[i];generate(b);}
+static void initialise(Pattern *b,uint32_t seed){b->take=b->take_none=0;for(int i=0;i<16;i++)b->recorded_pitch[i]=255;b->reserved[0]=b->reserved[1]=0;for(int i=0;i<16;i++)for(int j=0;j<CAPTURE_SLOTS;j++)b->sub_pitch[i][j]=0;b->seed=seed;b->visible_mask=0xffffu;b->first_note=0;for(int i=0;i<PARAMS;i++)b->p[i]=defaults[i];generate(b);}
 /* One tick engine: pending swing and note-offs advance in musical time.
  * Repeated pitches are explicitly released before retrigger. Fixed half-step note duration; no gate or accent parameter. */
 typedef struct {int note,left;} HeldNote;
 typedef struct {
  int running,latch,held,transpose,next_step,current,elapsed,delay,last_direction,last_length;
- int jump_pending;
+ int jump_pending,take_delay;
  Step pending;
  HeldNote notes[4];
 } Player;
@@ -112,8 +146,8 @@ static void sound_note(Player *r,Step v,int duration){
 static void fire(Player *r,const Pattern *b){
  Step note=r->pending;
  /* A live Shift+note or scale change can arrive during a swing delay. */
- note.pitch=global_quantize(b,note.pitch);
- sound_note(r,note,rate_ticks[b->p[RATE]]/2);
+ if(!b->take)note.pitch=global_quantize(b,note.pitch);
+ sound_note(r,note,melody_period(b)/2);
 }
 /* phase maps to a physical step; ping-pong does not repeat its endpoints. */
 static int traversal_length(int length,int direction){return direction==2&&length>1?2*length-2:length;}
@@ -128,7 +162,7 @@ static void advance(Player *r,const Pattern *b){
  if(!r->running)return;
  for(int i=0;i<4;i++)if(r->notes[i].left>0&&!--r->notes[i].left)emit_off(r->notes[i].note);
  if(r->delay>0&&!--r->delay){fire(r,b);r->delay=-1;}
- int period=rate_ticks[b->p[RATE]];
+ int period=melody_period(b);
  if(r->elapsed==0){
   int length=b->p[LENGTH],direction=b->p[DIRECTION];
   if(r->last_direction!=direction||r->last_length!=length){r->next_step=0;r->last_direction=direction;r->last_length=length;}
@@ -143,7 +177,20 @@ static void advance(Player *r,const Pattern *b){
   r->pending=get_step(b,step,r->transpose);
   /* Delay alternate playback positions by up to half a step. */
   r->delay=(phase&1)?period*b->p[SWING]/200:0;
-  if(!r->delay){fire(r,b);r->delay=-1;}
+  if(melody_sub_take(b)){
+   r->take_delay=r->delay;r->delay=-1;
+   if(r->take_delay){
+    int i=visible_note(b,step);
+    for(int j=period/CAPTURE_UNIT-1;j>=0;j--)if(b->sub_pitch[i][j]){
+     if(r->take_delay>period-1-j*CAPTURE_UNIT)r->take_delay=period-1-j*CAPTURE_UNIT;
+     break;
+    }
+   }
+  }else if(!r->delay){fire(r,b);r->delay=-1;}
+ }
+ if(melody_sub_take(b)&&r->current>=0){
+  int offset=r->elapsed-r->take_delay;
+  if(offset>=0&&offset%CAPTURE_UNIT==0)sound_note(r,melody_sub_step(b,r->current,offset),period/2);
  }
  r->elapsed=(r->elapsed+1)%period;
 }

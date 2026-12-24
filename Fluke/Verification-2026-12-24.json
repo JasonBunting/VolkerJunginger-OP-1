@@ -1,0 +1,11 @@
+{
+  "device": "Fluke",
+  "version": "2.6.9",
+  "build_success": true,
+  "source_commit": "ca8b8b0a16eb799274781502206b459281f59ac2",
+  "reproducibility": "byte-identical two builds",
+  "module_sha256": "d27a9b68c440923d1f7767c80cd3152d764edba0e0d07526b52f4cf252d8a956",
+  "host_regression": "passed",
+  "ui_checks": "passed",
+  "physical_acceptance": "pending for exact binary"
+}

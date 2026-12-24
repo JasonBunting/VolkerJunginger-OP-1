@@ -32,7 +32,7 @@ static int drum_candidate_score(const DrumPattern *before,const DrumPattern *nex
   /* Fills may depart more freely; sustained backbones should leave space. */
   int ceiling=role==0?12:role==1?10:role==5?28:24;
   if(hits>ceiling)score-=(hits-ceiling)*(role<2?7:2);
-  if(edit<0||i==edit){DrumOnsets old=drum_onsets(&before->lanes[i],before->master.p[DS_SWING]);for(int w=0;w<12;w++)difference+=drum_bits(mask.w[w]^old.w[w])*weight[role];total+=32*weight[role];}
+  if(!b->locked&&(edit<0||i==edit)){DrumOnsets old=drum_onsets(&before->lanes[i],before->master.p[DS_SWING]);for(int w=0;w<12;w++)difference+=drum_bits(mask.w[w]^old.w[w])*weight[role];total+=32*weight[role];}
   for(int j=0;j<i;j++){
    int union_count=0,changes=0;for(int w=0;w<12;w++){union_count+=drum_bits(mask.w[w]|masks[j].w[w]);changes+=drum_bits(mask.w[w]^masks[j].w[w]);}
    if(union_count&&changes*5<union_count)score-=45;
@@ -56,7 +56,9 @@ static int drum_candidate_score(const DrumPattern *before,const DrumPattern *nex
 static void drum_prepare_candidate(DrumPattern *out,const DrumPattern *before,uint32_t seed,int edit){
  *out=*before;if(edit<0)out->master.seed=random_word(&seed);
  int first=edit<0?0:edit,last=edit<0?out->count:edit+1;unsigned roles=0;
+ if(edit<0)for(int i=0;i<out->count;i++)if(out->lanes[i].locked)roles|=1u<<drum_role(out->lanes[i].seed);
  for(int i=first;i<last;i++){
+  if(out->lanes[i].locked)continue;
   if(edit<0){int role=drum_role(out->lanes[i].seed);if(roles&(1u<<role)){role=0;while(roles&(1u<<role))role++;}roles|=1u<<role;out->lanes[i].seed=drum_groove_seed(out->lanes[i].seed,role,out->lanes[i].seed);}
   drum_randomize(&out->lanes[i],random_word(&seed),out->master.seed,edit>=0);
  }

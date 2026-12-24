@@ -1,6 +1,101 @@
-# FLUKE 2.5.0 — Melody and Drum sequencer
+# FLUKE 2.6.8 — Melody and Drum sequencer
 
 For original OP-1 firmware 246 and Opus core 2.57 or newer. FLUKE supports encoder acceleration for continuous adjustments and optional Link Start/Stop via SYNC. Version 2.5.0 preserves the accumulated clock phase when a host tick repeats its position.
+
+## New in 2.6.8 — Release audit
+
+- Melody REC, like Drum REC, ignores native tape-only Stop callbacks while its
+  sequencer page remains open; external clock Stop and explicit Stop still work.
+- Late Melody overdub monitoring respects the selected local scale.
+- Snapshot reads reject extra trailing bytes and contradictory take summaries;
+  compatible legacy snapshot formats are unchanged.
+
+## New in 2.6.7 — Lock and overdub
+
+- Hold Blue for 500 ms in Melody or in a Drum lane's Edit view: NEW becomes
+  LOCK immediately while held. Repeat to unlock; release never deletes notes.
+  A short Blue push performs New only when unlocked.
+- REC in LOCK preserves the pattern, including generated notes, and adds notes
+  to it. In Melody a new input replaces the old note only at the same quantized
+  time. Previously recorded patterns keep their original step duration;
+  Rate selects the grid for newly played notes.
+- Drum ALL New changes only unlocked lanes. A long Blue push in ALL has no
+  lane target and does nothing. Local and global parameter editing remain
+  available for locked lanes. Lift/Drop stores and restores Lock with the pattern.
+
+## Drum and Melody recording (2.6.5)
+
+During REC, Rate and its value remain full brightness on the main page, alongside REC. Other locked parameters remain dimmed, including Swing on the Shift page.
+
+Both modes accept key presses up to 12 ticks (one eighth of a quarter note,
+about 63 ms at 120 BPM) before the end of the count-in and place them on beat one.
+Recorded patterns retain their initial step duration after capture; the displayed
+Rate is the quantization selection for the next take. The step display summarizes
+multiple hits within the same original step. Existing saved patterns can be read.
+
+### Drum
+
+1. Hold Shift and press a pad to enter its lane Edit. Set Length (steps)
+   and Rate (quantization grid), then press Record.
+2. With FLUKE running, capture starts immediately at step one of that lane;
+   other lanes keep playing. If stopped, four audible quarter-note clicks
+   precede playback with REC. No Tape recording is triggered.
+3. All 24 keyboard keys trigger the selected pad. Repetitions at the same quantized
+   time share a trigger. Length × Rate at the Record press sets the loop duration.
+   The orange encoder changes only the quantization grid during capture; previous hits
+   keep their time. Length stays fixed during capture; the take
+   loops until you press Record again (or press Orange/REC). This ends only
+   capture; playback continues with HOLD. The manual Drum take is independent of
+   native tape stop/reset notifications while the Drum sequencer remains open.
+4. The header remains EDIT followed by the pad name throughout. Length, Rotate,
+   Direction, Swing, Random, Density and Pulses then act on the captured hits.
+   Density/Pulses are relative to the capture settings; Style ranks
+   added/removed hits and determines feel. The original captured mask stays intact.
+5. New discards the take and generates a new rhythm. Cancelling during the
+   count-in preserves the previous take.
+
+### Melody
+
+Press Record directly on the Melody sequencer page. When stopped, a four-beat
+count-in precedes the capture; when playing, capture starts immediately. Play the keyboard; one pitch per quantized time is stored, with the last input winning if
+multiple notes quantize to the same time. Length × the initial Rate sets the loop duration,
+while live Rate changes only the grid for newly played notes. Record ends the take and switches REC back to HOLD without stopping playback.
+Orange/REC also ends capture. With no global key selected, Scale initially
+shows **none** and the recorded MIDI pitches are preserved. Press White/Scale
+to choose a scale; notes move upwards into it, using the first captured note
+as the local root. With a global key chosen before recording, notes are
+snapped upward to the next permitted pitch during capture. At MIDI 127 the
+highest eligible pitch below the input is used if necessary. New returns to
+generated melodies. Length, Rotate, Direction and Swing remain available
+after capture; Rate selects the grid for the next REC, not the saved step duration. Density, Pulses, Style and Range do not replace recorded pitches
+or rests. Lift/Drop stores both recorded and generated patterns; Melody snapshot
+format 3 reads legacy formats 1–2; Drum format 4 reads legacy formats 1–3.
+
+### Clock and count-in
+
+During REC the parameter labels, values and encoder captions keep their colors
+ at 55% brightness; REC and the countdown keep their normal red.
+
+In both modes, the count-in appears in a centered black box with a red
+4, 3, 2, 1. REC replaces HOLD while capture is armed or running. Cancelling
+before the count-in completes preserves the previous take and leaves a
+previously stopped sequencer stopped.
+
+Capture uses an independent fixed-point 96 PPQN clock from the SDK's nominal
+or externally measured BPM and 64-frame block callback, not Tape position or
+Tape-dependent tick step. Normal playback retains FLUKE's existing host clock
+synchronization. The four clicks are generated by FLUKE on the master output
+because the pinned SDK does not expose a stock-metronome trigger. The stock
+metronome setting is unchanged; if it is already sounding, clicks can overlap.
+Stop, leaving the sequencer page, switching instruments and callback loss
+end capture. Hardware confirmation is pending.
+
+Keyboard notes continue through the registered native sequencer player, not a
+separate raw-key grab. As with MEAT, the manifest describes the physical
+Record key separately and omits the redundant modal keyboard listing.
+All existing encoder and note gestures remain unchanged. The SDK documentation
+describes this player route but does not explicitly state a manifest exception;
+verify keyboard routing and Record coexistence on the OP-1 before release.
 
 ## New in 2.5.1
 

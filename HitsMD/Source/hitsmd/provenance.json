@@ -1,0 +1,296 @@
+[
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/core.h",
+    "sha": "2c25bee5f87f2346f56b794fc66f7da55b2ca487",
+    "local": "vendor/mnmd/core.h"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/kit.h",
+    "sha": "15ca3720a8e4efef406ba1315346a4cc7c9a1b5f",
+    "local": "vendor/mnmd/kit.h"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/engine.cpp",
+    "sha": "7fd21971e19f7f72600487aeaea20215dce9677a",
+    "local": "vendor/mnmd/engine.cpp"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/md_dsp.hpp",
+    "sha": "ed83c57515588a503fb8a66d849392dddd461cff",
+    "local": "vendor/mnmd/md_dsp.hpp"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/md_efm.hpp",
+    "sha": "88bb866bdccccfca1e0ab3b18b47e1e96758af68",
+    "local": "vendor/mnmd/md_efm.hpp"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/md_modal.hpp",
+    "sha": "6fee5946018cfcc4f274c03131655b1116bcdb0c",
+    "local": "vendor/mnmd/md_modal.hpp"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/md_tables.hpp",
+    "sha": "3a598ef6674a8c60e5a46c387b38912e6254edd1",
+    "local": "vendor/mnmd/md_tables.hpp"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/md_kit.hpp",
+    "sha": "bc9c0e791608f19c220abc4ad0f1971396ed5f30",
+    "local": "vendor/mnmd/md_kit.hpp"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/efm_bd.hpp",
+    "sha": "4f1d17b515eef54dcd80a00406673cd00bfb5b8c",
+    "local": "vendor/mnmd/efm_bd.hpp"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/efm_cb.hpp",
+    "sha": "3ff698ae76054aaa1f0d4d5f983396570a615dee",
+    "local": "vendor/mnmd/efm_cb.hpp"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/efm_cp.hpp",
+    "sha": "2955df32caca11e986a3fd5132be6f27fe514e4d",
+    "local": "vendor/mnmd/efm_cp.hpp"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/efm_cy.hpp",
+    "sha": "b132fa521595e59c8b6e0efa134b209611d866f7",
+    "local": "vendor/mnmd/efm_cy.hpp"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/efm_hh.hpp",
+    "sha": "478c0aa6d25ee9768f2582f2f9cd97147b65728e",
+    "local": "vendor/mnmd/efm_hh.hpp"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/efm_rs.hpp",
+    "sha": "6064211d2085af471cbd2a941800343a832e6996",
+    "local": "vendor/mnmd/efm_rs.hpp"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/efm_sd.hpp",
+    "sha": "575ccc0ea7baca65d678c073f832ff7c07b9d208",
+    "local": "vendor/mnmd/efm_sd.hpp"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/efm_xt.hpp",
+    "sha": "7a57f1c6942983648de46242c6566a690fcfdd2c",
+    "local": "vendor/mnmd/efm_xt.hpp"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/gnd_im.hpp",
+    "sha": "efa895cf24ea33d0d4baa6d3bbc19fb819cc3430",
+    "local": "vendor/mnmd/gnd_im.hpp"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/gnd_ns.hpp",
+    "sha": "b5e24501a12b7b562fc451fbf8fd534b5028269b",
+    "local": "vendor/mnmd/gnd_ns.hpp"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/gnd_sn.hpp",
+    "sha": "3b0a8697c89b978df27873a2f4b779449de71870",
+    "local": "vendor/mnmd/gnd_sn.hpp"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/pi_bd.hpp",
+    "sha": "6f732d0820a5a8f58839194510b6f2f283198543",
+    "local": "vendor/mnmd/pi_bd.hpp"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/pi_cymbal.hpp",
+    "sha": "8ad2a70fd3de61f4b1a804d8eda979cf0d8d37d4",
+    "local": "vendor/mnmd/pi_cymbal.hpp"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/pi_ma.hpp",
+    "sha": "d85a08911ea71cd2629b2dd6acdc3807c653ad11",
+    "local": "vendor/mnmd/pi_ma.hpp"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/pi_ml.hpp",
+    "sha": "1d5dfb765a03a1a2df91fed7f6c21ccde3fa8943",
+    "local": "vendor/mnmd/pi_ml.hpp"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/pi_mt.hpp",
+    "sha": "ff35656039ae5b5b0fe826fb19b76fc2af644bb8",
+    "local": "vendor/mnmd/pi_mt.hpp"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/pi_rs.hpp",
+    "sha": "6867e8712f5afc5b7fbd362901885fff6e080936",
+    "local": "vendor/mnmd/pi_rs.hpp"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/pi_sd.hpp",
+    "sha": "e89749c5152c9bf2d3b50fb840fd69ef6a1824f9",
+    "local": "vendor/mnmd/pi_sd.hpp"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/trx_b2.hpp",
+    "sha": "c9f67a3360fe65c8bcda7ef571ac40d2ec17c42b",
+    "local": "vendor/mnmd/trx_b2.hpp"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/trx_bd.hpp",
+    "sha": "98e749e57ba3a3b395d8400f4b1bc4ca7eb64c44",
+    "local": "vendor/mnmd/trx_bd.hpp"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/trx_cb.hpp",
+    "sha": "7014a21e40751d8e98e8ad42a41eda5ba35821f4",
+    "local": "vendor/mnmd/trx_cb.hpp"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/trx_cl.hpp",
+    "sha": "e3d1c6e6cfe2e94f416720698cde36abd78b8f87",
+    "local": "vendor/mnmd/trx_cl.hpp"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/trx_cp.hpp",
+    "sha": "b99d01e93b7a2b929b2cb4063459937b8d8b006d",
+    "local": "vendor/mnmd/trx_cp.hpp"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/trx_cy.hpp",
+    "sha": "fb004e285345b03fc64984da43d4471460266219",
+    "local": "vendor/mnmd/trx_cy.hpp"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/trx_hat.hpp",
+    "sha": "1ed6ab3ffcdaf22b5ea2cf219d692dbac1e2876f",
+    "local": "vendor/mnmd/trx_hat.hpp"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/trx_ma.hpp",
+    "sha": "d2ea1dda46e6a01d06f59e30d076d0b95232433b",
+    "local": "vendor/mnmd/trx_ma.hpp"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/trx_rs.hpp",
+    "sha": "609a5578b3a0571c74c77e3e8a2ba33669ce9528",
+    "local": "vendor/mnmd/trx_rs.hpp"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/trx_sd.hpp",
+    "sha": "2743aea5074d3b4e440fd478d3824541caa3b3a3",
+    "local": "vendor/mnmd/trx_sd.hpp"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "machines/mdkit/trx_tom.hpp",
+    "sha": "f8bedb991bf472aa8d8ead9ee75fc6d5426d82fe",
+    "local": "vendor/mnmd/trx_tom.hpp"
+  },
+  {
+    "repo": "mmockett/OP-XY-MNMD",
+    "ref": "4fe7290621f27956077cb9022bce855283861c0b",
+    "path": "LICENSE",
+    "sha": "5a00a5565c61126d9e80a30d4fa6add77a56ad3c",
+    "local": "vendor/mnmd/LICENSE"
+  },
+  {
+    "repo": "etcetc000/open-xy",
+    "ref": "staging",
+    "path": "sdk/include/opxy/audio.hpp",
+    "sha": "871d28cf4a4423b7a7658389a8ec7f5f7d87bbfa",
+    "local": "vendor/openxy/opxy/audio.hpp"
+  },
+  {
+    "repo": "etcetc000/open-xy",
+    "ref": "staging",
+    "path": "sdk/include/opxy/q31.hpp",
+    "sha": "eaa4e1fde2f91ce21157e0ae7fcf4af5285fdb64",
+    "local": "vendor/openxy/opxy/q31.hpp"
+  },
+  {
+    "repo": "etcetc000/open-xy",
+    "ref": "staging",
+    "path": "sdk/include/opxy/types.hpp",
+    "sha": "5c4991ee45029359632e8554dcb0e423b78c2a17",
+    "local": "vendor/openxy/opxy/types.hpp"
+  },
+  {
+    "repo": "etcetc000/open-xy",
+    "ref": "staging",
+    "path": "LICENSE",
+    "sha": "a89eeaef2c310e8db583b19c76fba7cccbfb7724",
+    "local": "vendor/openxy/LICENSE"
+  }
+]

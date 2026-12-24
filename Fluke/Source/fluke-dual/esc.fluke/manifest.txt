@@ -2,7 +2,7 @@ opmod 1
 id esc.fluke
 name Fluke
 author ESC_CODE & Marbles by E. Gillet
-version 2.5.3
+version 2.6.9
 core 2.57
 adds synth sequencer fluke
 adds drum sequencer fluke
@@ -10,11 +10,12 @@ uses blue_turn modal "length / range or random"
 uses green_turn modal "density or pulses / style"
 uses white_turn modal "rotate / direction"
 uses orange_turn modal "rate or global swing"
-uses blue_push modal "new melody / drum lanes"
+uses blue_push modal "new / lock pattern"
 uses green_push modal "density or pulses"
 uses white_push modal "scale (melody only)"
-uses orange_push modal "hold on or off"
-uses keyboard modal "root / preview / drum edit"
+uses orange_push modal "hold / finish recording"
+uses rec modal "record melody / drum lane"
+# Note events are delivered to the registered native sequencer player.
 uses lift modal "save melody/drum"
 uses drop modal "recall melody/drum"
 uses split modal "jump all / edit: remove"

@@ -16,3 +16,5 @@ The original FLUKE project licence is [GPL-3.0](../LICENSE). FLUKE includes [Mar
 ## 2026-12-19 release source
 
 Source checkpoint: `275076f3d5516163eacbcdfcb725478554b94374`. The public tree retains its historical layout: GRIP’s shared include and the native trace-presence include are adjusted to that layout only. The released binaries are the audited local Blackfin builds.
+
+FLUKE 2.6.9 includes recording and LOCK changes in fluke-dual/esc.fluke and the corresponding host tests.

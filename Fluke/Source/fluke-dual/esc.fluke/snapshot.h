@@ -24,8 +24,19 @@ static uint32_t snapshot_hash(const struct saved_pattern *s){
  return h;
 }
 static int snapshot_valid(const struct saved_pattern *s){
- if(s->magic!=0x464c4b31u||s->format!=1||s->bytes!=sizeof(Pattern)||s->checksum!=snapshot_hash(s))return 0;
+ if(s->magic!=0x464c4b31u||s->format!=3||s->bytes!=sizeof(Pattern)||s->checksum!=snapshot_hash(s))return 0;
  const Pattern *p=&s->data;
+ if(p->take>1||p->take_none>1||p->reserved[0]>14||p->reserved[1]>1)return 0;
+ if(p->take)for(int i=0;i<16;i++)if(p->recorded_pitch[i]>127&&p->recorded_pitch[i]!=255)return 0;
+ if(p->take&&p->reserved[0])for(int i=0;i<16;i++){
+  int first=255;
+  for(int j=0;j<CAPTURE_SLOTS;j++){
+   int pitch=p->sub_pitch[i][j];
+   if(pitch>128||(j>=melody_period(p)/CAPTURE_UNIT&&pitch))return 0;
+   if(pitch&&first==255)first=pitch-1;
+  }
+  if(first!=p->recorded_pitch[i])return 0;
+ }
  for(int i=0;i<PARAMS;i++)if(p->p[i]<lo[i]||p->p[i]>hi[i])return 0;
  if(p->visible_mask&~0xffffu||p->first_note<0||p->first_note>15||!(p->visible_mask&(1u<<p->first_note)))return 0;
  if(visible_count(p)!=p->p[LENGTH]||p->p[OFFSET]>p->p[LENGTH]||p->p[PULSES]>p->p[LENGTH])return 0;
@@ -42,11 +53,30 @@ static int snapshot_read_file(const char *path){
  while(offset<sizeof snapshot_io){
   unsigned request=sizeof snapshot_io-offset;if(request>sizeof snapshot_chunk)request=sizeof snapshot_chunk;
   int n=fw_yaffs_read(fd,snapshot_chunk,request);
-  if(n<=0||(unsigned)n>request){ok=0;break;}
+  if(n==0)break;
+  if(n<0||(unsigned)n>request){ok=0;break;}
   for(int i=0;i<n;i++)((unsigned char *)&snapshot_io)[offset+(unsigned)i]=snapshot_chunk[i];
   offset+=(unsigned)n;
  }
+ /* Reject a valid prefix with unexpected trailing bytes. */
+ if(ok&&offset==sizeof snapshot_io&&fw_yaffs_read(fd,snapshot_chunk,1)!=0)ok=0;
  if(fw_yaffs_close(fd)!=0)ok=0;
+ /* v1 stored the same prefix before the new take fields. Its checksum
+  * occupies the first four bytes of that extension. */
+ unsigned old_format=snapshot_io.format;
+ unsigned legacy_bytes=old_format==1?(unsigned)__builtin_offsetof(Pattern,take):(unsigned)__builtin_offsetof(Pattern,sub_pitch);
+ unsigned legacy_size=16+legacy_bytes+4;
+ if(ok&&offset==legacy_size&&(old_format==1||old_format==2)&&snapshot_io.magic==0x464c4b31u&&snapshot_io.bytes==legacy_bytes){
+  unsigned char *raw=(unsigned char *)&snapshot_io;uint32_t h=2166136261u,stored=0;
+  for(unsigned i=0;i<legacy_size-4;i++)h=(h^raw[i])*16777619u;
+  for(unsigned i=0;i<4;i++)stored|=(uint32_t)raw[legacy_size-4+i]<<(8*i);
+  if(stored!=h)return 0;
+  if(old_format==1){snapshot_io.data.take=snapshot_io.data.take_none=0;for(int i=0;i<16;i++)snapshot_io.data.recorded_pitch[i]=255;}
+  for(int i=0;i<16;i++)for(int j=0;j<CAPTURE_SLOTS;j++)snapshot_io.data.sub_pitch[i][j]=0;
+  snapshot_io.data.reserved[0]=snapshot_io.data.reserved[1]=0;
+  snapshot_io.format=3;snapshot_io.bytes=sizeof(Pattern);snapshot_io.checksum=snapshot_hash(&snapshot_io);
+  offset=sizeof snapshot_io;
+ }
  return ok&&offset==sizeof snapshot_io&&snapshot_valid(&snapshot_io);
 }
 static int snapshot_init(struct opl_self *self){
@@ -87,7 +117,7 @@ static void snapshot_main(void){
  if(!snapshot_ready||(revision&1)||revision==snapshot_ack)return;
  snapshot_io.data=snapshot_cache;
  if(revision!=snapshot_revision)return;
- snapshot_io.magic=0x464c4b31u;snapshot_io.format=1;snapshot_io.bytes=sizeof(Pattern);
+ snapshot_io.magic=0x464c4b31u;snapshot_io.format=3;snapshot_io.bytes=sizeof(Pattern);
  snapshot_io.generation=snapshot_generation+1;snapshot_io.checksum=snapshot_hash(&snapshot_io);
  int ok=snapshot_valid(&snapshot_io)&&opus_flash_headroom()>=8192;
  int slot=snapshot_slot^1,fd=-1;

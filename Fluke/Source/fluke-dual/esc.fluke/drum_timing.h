@@ -9,7 +9,7 @@ static int drum_timing_offset(const DrumLane *b,int phase,int step,int global_sw
  };
  int amount=bounded(b->p[DS_SWING]+global_swing,0,100);
  if(!amount||step==0)return 0;
- int role=drum_role(b->seed),period=rate_ticks[b->p[DS_RATE]];
+ int role=drum_role(b->seed),period=drum_period(b);
  /* Foundation quarter-note anchors stay exact; the backbeat can sit behind it. */
  if(role==0&&step%4==0)return 0;
  int percent=feel[b->p[DS_STYLE]][step&3];

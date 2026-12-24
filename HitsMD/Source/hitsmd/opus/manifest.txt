@@ -1,0 +1,20 @@
+opmod 1
+id esc.hitsmd
+name HITSMD
+author ESC_CODE
+version 0.1.16
+core 2.69
+priority normal
+adds engine hitsmd
+setting diagnostic off,on off "diagnostic"
+uses blue_turn nofn drum t1 modal "param 1 / 5 or level"
+uses green_turn nofn drum t1 modal "param 2 / level or filter"
+uses white_turn nofn drum t1 modal "param 3 / 7 or srr"
+uses orange_turn nofn drum t1 modal "param 4 / 8 or choke"
+uses blue_push noshift nofn drum t1 modal "next model"
+uses green_push noshift nofn drum t1 modal "next choke group"
+uses white_push noshift nofn drum t1 modal "next srr"
+uses white_push shift nofn drum t1 modal "pad bank"
+uses keyboard nofn drum t1 modal "silent pad edit"
+uses orange_push noshift nofn drum t1 modal "Fluke hold"
+uses split nofn drum t1 modal "jump / remove edited lane"

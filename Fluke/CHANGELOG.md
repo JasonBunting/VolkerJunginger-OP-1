@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.6.9 — 2026-12-24
+
+- Record live loops in Melody or in a selected Drum lane (Edit). REC starts immediately on a running sequencer; otherwise four metronome count-in beats start playback. Recording loops until REC is pressed again; playback continues in HOLD.
+- Length and Rate define the loop duration; Rate remains adjustable during REC and selects the quantization grid. Early notes near the first downbeat are captured on step one.
+- LONG Blue push toggles LOCK immediately. Existing generated or recorded notes are retained for overdub; a new melody note replaces the previous note on the same step. Global Drum New skips locked lanes; local lane modulation remains available.
+- Recorded notes respond to the lane parameters. Without a global key, Melody recordings use Scale None; choosing a scale remaps notes. Global scale maps incoming notes to the nearest valid pitch.
+- Red Melody triggers appear only during recording; normal HOLD display is unchanged. Other recording controls dim except REC and Rate. The count-in has a black overlay with a red number.
+- HITS 1.5.3, FLUX 1.2.4 and GRIP 1.1.2 are unchanged. HITSMD is available separately.
+
+Host regression and UI checks plus reproducible Blackfin builds passed. Physical acceptance of this exact binary is pending.
+
 ## FLUKE 2.5.3 · HITS 1.5.3 · FLUX 1.2.4 · GRIP 1.1.2 — 2026-12-19
 
 ### FLUKE 2.5.3

@@ -29,7 +29,7 @@ static void drum_note_name(char *out,unsigned bytes,int key){
 }
 static DrumLane *drum_display_lane(int edit,int count){return edit>=0?&drums.lanes[edit]:count?&drums.lanes[0]:&drums.master;}
 static void drum_screen_draw(void *scr,int dt){
- (void)dt;int count=bounded(drums.count,0,DRUM_LANES),edit=bounded(drum_run.edit,-1,count-1);draw_global_key=-1;draw_mono=drum_notice_frames>0;layout_header_mono=draw_mono;
+ (void)dt;int count=bounded(drums.count,0,DRUM_LANES),edit=bounded(drum_run.edit,-1,count-1);draw_global_key=-1;draw_mono=drum_notice_frames>0&&!drum_record_active();layout_header_mono=draw_mono;
  for(int i=0;i<14;i++)drum_paint(drum_white_colors[i],root_color[0],root_color[1],root_color[2]);
  show(color_art,!draw_mono);show(mono_art,draw_mono);show(popup,0);
  show(keyboard_beds[0],0);show(keyboard_beds[1],0);show(drum_keyboard_node,1);show(drum_dot_node,0);show(drum_play_node,0);show(drum_box_node,0);show(drum_lit_node,0);
@@ -79,7 +79,7 @@ static void drum_screen_draw(void *scr,int dt){
   else fw_snprintf(value,sizeof value,"%i",v);
   text(6+encoder,value);
  }
- text(10,pg?"":"new");text(11,pg||edit<0?"":display->p[DS_RHYTHM]?"density":"pulses");text(12,"");if(!pg)text(drum_run.latch?14:13,"hold");
+ text(10,pg?"":edit>=0&&drums.lanes[edit].locked?"lock":"new");text(11,pg||edit<0?"":display->p[DS_RHYTHM]?"density":"pulses");text(12,"");if(!pg||drum_record_active())text(drum_run.latch||drum_record_active()?14:13,drum_record_active()?"rec":"hold");
  int order[6];for(int i=0;i<count;i++)order[i]=i;
  for(int i=0;i<count;i++)for(int j=i+1;j<count;j++)if(drums.keys[order[j]]<drums.keys[order[i]]){int t=order[i];order[i]=order[j];order[j]=t;}
  int rows=count;
@@ -88,7 +88,7 @@ static void drum_screen_draw(void *scr,int dt){
   DrumLane *b=&drums.lanes[lane];DrumVoice *v=&drum_run.voices[lane];
   {char name[12];drum_note_name(name,sizeof name,drums.keys[lane]);fw_set_text(drum_row_texts[row],name);int row_y=35+8*row;int row_m[9]={1065,0,0,0,1086,0,8*(1024-1065),layout_upper_y(layout_plot_y(row_y))-row_y*1086,1024};fw_text_draw(drum_row_texts[row],fw_screen_raster(),row_m);}
   for(int step=0;step<b->p[DS_LENGTH];step++){
-   int hit=drum_base_hit(b,step);if(drum_run.running&&v->current==step)hit=v->last_hit;
+   int hit=lane==drum_record.lane&&!drum_record.countdown?!!(b->recorded&(1u<<drum_visible(b,step))):drum_base_hit(b,step);if(drum_run.running&&v->current==step)hit=v->last_hit;
    int x=30+18*step,scale=hit?1085:360;
    int m[9]={scale,0,0,0,scale*102/100,0,x*1024,layout_upper_y(layout_plot_y(y)),1024};
    int playing=hit&&drum_run.running&&v->current==step&&v->delay<0;

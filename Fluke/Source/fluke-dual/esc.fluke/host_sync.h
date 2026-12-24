@@ -26,10 +26,10 @@ static int host_sync_ready(int mode){
   host_sync.pending[mode]=0;
   return 1;
  }
- int period=mode==0?rate_ticks[pattern.p[RATE]]:drums.count?rate_ticks[drums.lanes[0].p[DS_RATE]]:24;
+ int period=mode==0?melody_period(&pattern):drums.count?drum_period(&drums.lanes[0]):24;
  if(host_sync.phase%period)return 0;
  if(mode==1){
-  for(int i=0;i<drums.count;i++)drum_run.voices[i].elapsed=host_sync.phase%rate_ticks[drums.lanes[i].p[DS_RATE]];
+  for(int i=0;i<drums.count;i++)drum_run.voices[i].elapsed=host_sync.phase%drum_period(&drums.lanes[i]);
   drum_run.ticks=(unsigned)host_sync.phase;
  }
  host_sync.pending[mode]=0;return 1;

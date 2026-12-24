@@ -1,0 +1,14 @@
+{
+  "device": "HitsMD",
+  "version": "0.1.16",
+  "build_success": true,
+  "source_commit": "9c438dff85c9f255624263e0fa1d3fec0bbcc7cc",
+  "reproducibility": "byte-identical two builds",
+  "module_sha256": "2a6ffb6c64a53d7328c7a5675184a681e1833ae764cca52904e335555a6c5131",
+  "host_regression": "passed",
+  "ui_checks": "passed",
+  "physical_acceptance": "pending for exact binary",
+  "host_suites": 23,
+  "pcm_checks": 94,
+  "ui_checks_count": 19
+}
